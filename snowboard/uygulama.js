@@ -134,7 +134,7 @@ function kurulumCiz() {
   $('#adim-ekle').classList.toggle('tamam', KURULU && bildirimVar);
   $('#ana-ekrana-ekle').classList.toggle('gizli', KURULU);
   $('#ekle-metin').innerHTML = KURULU ? 'Ana ekrandan açtın ✓ Şimdi bildirimleri aç (buluşma ve acil uyarıları için).'
-    : IOS ? 'Safari\'de alttaki <b style="display:inline">Paylaş ⬆︎</b> → <b style="display:inline">Ana Ekrana Ekle</b>. Sonra ana ekrandaki “Kayak” simgesinden açıp bildirimleri aç.'
+    : IOS ? 'Safari\'de alttaki <b style="display:inline">⋯ / ≡</b> → <b style="display:inline">Paylaş ⬆︎</b> → <b style="display:inline">Ana Ekrana Ekle</b>. Sonra ana ekrandaki “Kayak” simgesinden açıp bildirimleri aç.'
       : 'Düğmeye dokun ya da tarayıcı menüsünden “Ana ekrana ekle”.';
   $('#bildirim-ac').classList.toggle('gizli', IOS && !KURULU);
   $('#haritaya-gec').disabled = !onayli;
@@ -159,7 +159,7 @@ $('#indirdim').onclick = () => { ls.koy('kayak-indirdim', true); kurulumCiz(); }
 $('#ot-bagla').addEventListener('click', () => { ls.koy('kayak-baglandi', true); setTimeout(kurulumCiz, 800); });
 $('#ana-ekrana-ekle').onclick = async () => {
   if (kurulumPrompt) { kurulumPrompt.prompt(); await kurulumPrompt.userChoice.catch(() => { }); kurulumPrompt = null; }
-  else bildir(IOS ? 'Safari: Paylaş ⬆︎ → Ana Ekrana Ekle' : 'Tarayıcı menüsü ⋮ → Ana ekrana ekle', 5000);
+  else if (!IOS) bildir('Tarayıcı menüsü ⋮ → Ana ekrana ekle', 5000);
 };
 $('#bildirim-ac').onclick = () => bildirimAc(false).then(kurulumCiz);
 $('#haritaya-gec').onclick = () => { ls.koy('kayak-kurulum-tamam', true); location.hash = ''; yonlendir(); };
@@ -513,10 +513,20 @@ $('#y-baslat').onclick = () => yIslem('/y/ayar', { bitti: false }, 'Takip açık
 $('#y-bildirim').onclick = () => bildirimAc(true);
 $('#y-sifirla').onclick = () => { const v = prompt('Herkes ve tüm veriler silinecek. Onay için SİL yaz:'); if (v === 'SİL') yIslem('/y/sifirla', { onay: 'SİL' }, 'Silindi'); };
 
+// iPhone'da Safari'den açıldıysa: Paylaş menüsünü gösteren "ana ekrana ekle" balonu (ana ekrandan açılınca görünmez).
+function ekleBalonu() {
+  const b = $('#ekle-balon');
+  let kapali = false; try { kapali = sessionStorage.getItem('kayak-balon-kapali') === '1'; } catch { }
+  b.classList.toggle('gizli', !IOS || KURULU || kapali);
+  b.querySelector('.kapat').onclick = () => { b.classList.add('gizli'); try { sessionStorage.setItem('kayak-balon-kapali', '1'); } catch { } };
+}
+$('#ana-ekrana-ekle').addEventListener('click', () => { if (IOS) { try { sessionStorage.removeItem('kayak-balon-kapali'); } catch { } ekleBalonu(); } });
+
 // ---------------- başlangıç ----------------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 if (location.pathname.endsWith('/index.html')) history.replaceState(null, '', location.pathname.replace(/index\.html$/, '') + location.hash);
 (async () => {
+  ekleBalonu();
   yonlendir();
   if (kimlik && location.hash !== '#yonetim') { await benYenile(); if (kimlik && benBilgi && benBilgi.durum !== 'onayli' && !$('#harita-ekran').classList.contains('gizli')) yonlendir(); }
 })();
