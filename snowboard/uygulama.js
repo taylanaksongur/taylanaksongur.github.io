@@ -1,0 +1,497 @@
+/* Aksi Kayak — Sarıkamış grup konum haritası.
+   Konum arka planda OwnTracks'ten gelir; bu sayfa haritayı gösterir, açıkken web konumunu da yollar. */
+import * as maplibregl from './kutuphane/maplibre-gl.mjs';
+
+const VARSAYILAN_SUNUCU = 'https://aksi-kayak.aksisystems.workers.dev';
+const SUNUCU = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('sunucu');
+    const izinli = /^(https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
+    if (q === 'canli') localStorage.removeItem('kayak-sunucu');
+    else if (q && izinli.test(q)) localStorage.setItem('kayak-sunucu', q);
+    const k = localStorage.getItem('kayak-sunucu');
+    return k && izinli.test(k) ? k : VARSAYILAN_SUNUCU;
+  } catch { return VARSAYILAN_SUNUCU; }
+})();
+const MERKEZ = [42.577, 40.307];
+const SINIR = [[42.44, 40.24], [42.67, 40.39]];
+const ESKI_SN = 120;
+const $ = (s) => document.querySelector(s);
+const ls = {
+  al(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  koy(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } },
+  sil(k) { try { localStorage.removeItem(k); } catch { } },
+};
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/.test(navigator.userAgent);
+const KURULU = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+let kimlik = ls.al('kayak-kimlik');      // {id, anahtar, ad}
+let benBilgi = null;                     // /ben cevabı
+let veri = null;                         // /harita cevabı
+const aksiBelirtec = () => { try { return localStorage.getItem('aksi-oturum'); } catch { return null; } };
+
+function bildir(m, sure = 2600) {
+  const k = $('#bildirim-kutu'); k.textContent = m; k.classList.remove('gizli');
+  clearTimeout(bildir.t); bildir.t = setTimeout(() => k.classList.add('gizli'), sure);
+}
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const once = (t) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 45 ? 'şimdi' : s < 3600 ? Math.round(s / 60) + ' dk önce' : Math.round(s / 3600) + ' sa önce'; };
+function mesafe(a, b) {
+  const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
+  const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+const mYaz = (m) => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km';
+
+async function api(yol, { method = 'GET', govde, yonetici } = {}) {
+  const h = {};
+  if (govde) h['Content-Type'] = 'application/json';
+  if (yonetici) h.Authorization = 'Bearer ' + aksiBelirtec();
+  else if (kimlik) h['X-Kayak'] = kimlik.id + ':' + kimlik.anahtar;
+  let c;
+  try { c = await fetch(SUNUCU + yol, { method, headers: h, body: govde ? JSON.stringify(govde) : undefined }); }
+  catch { const e = new Error('İnternet yok'); e.ag = true; throw e; }
+  const v = await c.json().catch(() => ({}));
+  if (!c.ok) { const e = new Error(v.hata || 'Hata ' + c.status); e.durum = c.status; throw e; }
+  return v;
+}
+
+// ---------------- ekranlar ----------------
+const EKRANLAR = ['#giris', '#kurulum', '#harita-ekran', '#yonetim'];
+function goster(s) { for (const e of EKRANLAR) $(e).classList.toggle('gizli', e !== s); }
+
+function yonlendir() {
+  const h = location.hash;
+  if (h === '#yonetim') { goster('#yonetim'); yonetimAc(); return; }
+  if (!kimlik) { goster('#giris'); return; }
+  if (h === '#kurulum' || !ls.al('kayak-kurulum-tamam') || (benBilgi && benBilgi.durum !== 'onayli')) { goster('#kurulum'); kurulumAc(); return; }
+  goster('#harita-ekran'); haritaAc();
+}
+addEventListener('hashchange', yonlendir);
+
+// ---------------- 1. katılım ----------------
+$('#katil').onclick = async () => {
+  const ad = $('#ad').value.trim();
+  $('#giris-hata').textContent = '';
+  if (ad.length < 2) { $('#giris-hata').textContent = 'Adını yaz.'; return; }
+  $('#katil').disabled = true;
+  try {
+    const v = await api('/katil', { method: 'POST', govde: { ad } });
+    kimlik = { id: v.id, anahtar: v.anahtar, ad: v.ad }; ls.koy('kayak-kimlik', kimlik);
+    location.hash = '#kurulum'; yonlendir();
+  } catch (e) { $('#giris-hata').textContent = e.message; }
+  $('#katil').disabled = false;
+};
+$('#ad').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#katil').click(); });
+
+// ---------------- 2. kurulum ----------------
+let kurulumZaman = null, kurulumPrompt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); kurulumPrompt = e; });
+
+function otLinki() {
+  const a = (benBilgi && benBilgi.otAyar) || { monitoring: 2, locatorInterval: 30, locatorDisplacement: 50 };
+  const cfg = {
+    _type: 'configuration', mode: 3, url: SUNUCU + '/ot', auth: true, username: kimlik.id, password: kimlik.anahtar,
+    deviceId: 'telefon', tid: (benBilgi && benBilgi.tid) || 'KY', cmd: true, remoteConfiguration: true, pubExtendedData: true,
+    ignoreInaccurateLocations: 150, ...a,
+  };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+  return 'owntracks:///config?inline=' + encodeURIComponent(b64);
+}
+
+async function benYenile() {
+  try { benBilgi = await api('/ben'); return benBilgi; }
+  catch (e) {
+    if (e.durum === 401) { // kayıt silinmiş / reddedilmiş
+      ls.sil('kayak-kimlik'); ls.sil('kayak-kurulum-tamam'); kimlik = null; benBilgi = null;
+      bildir('Kaydın bulunamadı, yeniden katıl.', 4000); location.hash = ''; yonlendir();
+    }
+    return null;
+  }
+}
+
+function kurulumCiz() {
+  $('#k-ad').textContent = kimlik.ad;
+  $('#ot-ios').classList.toggle('gizli', ANDROID);
+  $('#ot-android').classList.toggle('gizli', IOS);
+  const indirdi = !!ls.al('kayak-indirdim');
+  $('#adim-indir').classList.toggle('tamam', indirdi);
+  const onayli = benBilgi && benBilgi.durum === 'onayli';
+  $('#adim-onay').classList.toggle('tamam', !!onayli);
+  $('#onay-metin').innerHTML = onayli ? 'Onaylandın ✓' : (benBilgi && benBilgi.bitti ? 'Takip şu an kapalı.' : '<span class="bekle"></span>Taylan\'ın onayı bekleniyor…');
+  const bagla = $('#ot-bagla');
+  bagla.classList.toggle('gizli', !onayli);
+  if (onayli) bagla.href = otLinki();
+  const baglandi = !!ls.al('kayak-baglandi');
+  $('#adim-bagla').classList.toggle('tamam', baglandi);
+  $('#bagla-not').textContent = onayli ? (IOS ? 'Açılmazsa önce OwnTracks\'i bir kez açıp kapat, sonra tekrar dokun.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
+  const bildirimVar = typeof Notification !== 'undefined' && Notification.permission === 'granted';
+  $('#adim-ekle').classList.toggle('tamam', KURULU && bildirimVar);
+  $('#ana-ekrana-ekle').classList.toggle('gizli', KURULU);
+  $('#ekle-metin').innerHTML = KURULU ? 'Ana ekrandan açtın ✓ Şimdi bildirimleri aç (buluşma ve acil uyarıları için).'
+    : IOS ? 'Safari\'de alttaki <b style="display:inline">Paylaş ⬆︎</b> → <b style="display:inline">Ana Ekrana Ekle</b>. Sonra ana ekrandaki “Kayak” simgesinden açıp bildirimleri aç.'
+      : 'Düğmeye dokun ya da tarayıcı menüsünden “Ana ekrana ekle”.';
+  $('#bildirim-ac').classList.toggle('gizli', IOS && !KURULU);
+  $('#haritaya-gec').disabled = !onayli;
+}
+
+async function kurulumAc() {
+  kurulumCiz();
+  await benYenile(); if (!kimlik) return;
+  kurulumCiz();
+  clearInterval(kurulumZaman);
+  kurulumZaman = setInterval(async () => {
+    if (document.hidden || $('#kurulum').classList.contains('gizli')) return;
+    if (benBilgi && benBilgi.durum === 'onayli') { clearInterval(kurulumZaman); return; }
+    await benYenile(); if (kimlik) kurulumCiz();
+  }, 8000);
+}
+$('#indirdim').onclick = () => { ls.koy('kayak-indirdim', true); kurulumCiz(); };
+$('#ot-bagla').addEventListener('click', () => { ls.koy('kayak-baglandi', true); setTimeout(kurulumCiz, 800); });
+$('#ana-ekrana-ekle').onclick = async () => {
+  if (kurulumPrompt) { kurulumPrompt.prompt(); await kurulumPrompt.userChoice.catch(() => { }); kurulumPrompt = null; }
+  else bildir(IOS ? 'Safari: Paylaş ⬆︎ → Ana Ekrana Ekle' : 'Tarayıcı menüsü ⋮ → Ana ekrana ekle', 5000);
+};
+$('#bildirim-ac').onclick = () => bildirimAc(false).then(kurulumCiz);
+$('#haritaya-gec').onclick = () => { ls.koy('kayak-kurulum-tamam', true); location.hash = ''; yonlendir(); };
+$('#kayit-sil').onclick = (e) => {
+  e.preventDefault();
+  if (!confirm('Bu cihazdaki kaydın silinsin mi? Yeniden katılman gerekir.')) return;
+  ['kayak-kimlik', 'kayak-kurulum-tamam', 'kayak-baglandi'].forEach(ls.sil); kimlik = null; benBilgi = null; location.hash = ''; yonlendir();
+};
+
+// ---------------- bildirim (Web Push) ----------------
+const b64ToU8 = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+async function bildirimAc(yonetici) {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { bildir(IOS ? 'Önce ana ekrana ekle, oradan açınca bildirim açılır.' : 'Bu tarayıcı bildirim desteklemiyor.', 5000); return; }
+  try {
+    const izin = await Notification.requestPermission();
+    if (izin !== 'granted') { bildir('Bildirim izni verilmedi.'); return; }
+    const kayit = await navigator.serviceWorker.ready;
+    const { anahtar } = await api('/vapid');
+    let sub = await kayit.pushManager.getSubscription();
+    if (!sub) sub = await kayit.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(anahtar) });
+    await api(yonetici ? '/y/push' : '/push', { method: 'POST', govde: { sub: sub.toJSON() }, yonetici });
+    bildir('Bildirimler açık ✓');
+  } catch (e) { bildir('Bildirim açılamadı: ' + e.message, 5000); }
+}
+
+// ---------------- 3. harita ----------------
+let harita = null, haritaHazir = false, yenileZaman = null, izlenen = null, tumIzler = false;
+const isaretler = new Map(), olayIsaretleri = new Map();
+let benimKonum = null, sonWebGonderim = 0, izleyici = null, bulusmaSec = false, gizlenenOlaylar = new Set(ls.al('kayak-gizlenen-olay') || []);
+
+async function haritaKur() {
+  const protokol = new pmtiles.Protocol();
+  maplibregl.addProtocol('pmtiles', protokol.tilev4);
+  let kaynak = null;
+  try {
+    const c = await fetch('harita/sarikamis.pmtiles');
+    if (c.ok) { const dosya = new File([await c.blob()], 'sarikamis.pmtiles'); protokol.add(new pmtiles.PMTiles(new pmtiles.FileSource(dosya))); kaynak = 'pmtiles://sarikamis.pmtiles'; }
+  } catch { }
+  const taban = new URL('harita/', location.href).href;
+  const stil = {
+    version: 8,
+    glyphs: taban + 'fonts/{fontstack}/{range}.pbf',
+    sprite: taban + 'sprites/dark',
+    sources: {
+      pist: { type: 'geojson', data: taban + 'pistler.geojson' },
+      iz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    },
+    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }],
+  };
+  if (kaynak) {
+    stil.sources.protomaps = { type: 'vector', url: kaynak, attribution: '© OpenStreetMap · Protomaps' };
+    stil.layers = basemaps.layers('protomaps', basemaps.namedFlavor('dark'), { lang: 'tr' });
+  }
+  const zorluk = ['match', ['get', 'piste:difficulty'], 'novice', '#36d39a', 'easy', '#4fc3ff', 'intermediate', '#ff6b81', 'advanced', '#e8ecff', 'expert', '#ffbf5e', 'freeride', '#ffbf5e', '#4fc3ff'];
+  stil.layers.push(
+    { id: 'pist-alan', type: 'fill', source: 'pist', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': zorluk, 'fill-opacity': 0.12 } },
+    { id: 'pist', type: 'line', source: 'pist', filter: ['all', ['has', 'piste:type'], ['==', ['geometry-type'], 'LineString']], paint: { 'line-color': zorluk, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 4], 'line-opacity': 0.9 } },
+    { id: 'lift', type: 'line', source: 'pist', filter: ['has', 'aerialway'], paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-dasharray': [3, 2] } },
+    { id: 'pist-ad', type: 'symbol', source: 'pist', minzoom: 13.5, layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'piste:name'], ['get', 'name'], ''], 'text-font': ['Noto Sans Medium'], 'text-size': 11 }, paint: { 'text-color': '#e8ecff', 'text-halo-color': '#0f1430', 'text-halo-width': 1.5 } },
+    { id: 'iz', type: 'line', source: 'iz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
+    { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
+  );
+  harita = new maplibregl.Map({ container: 'harita', style: stil, bounds: [[42.536, 40.2887], [42.6182, 40.3257]], fitBoundsOptions: { padding: { top: 90, bottom: 110, left: 20, right: 20 } }, maxBounds: SINIR, minZoom: 11, maxZoom: 18, attributionControl: { compact: true }, pitchWithRotate: false });
+  harita.touchZoomRotate.disableRotation();
+  harita.on('load', () => { haritaHazir = true; ciz(); });
+  harita.on('click', (e) => {
+    if (bulusmaSec) { bulusmaNoktasi(e.lngLat); return; }
+    $('#sayfa').classList.add('gizli');
+  });
+}
+
+async function haritaAc() {
+  if (!harita) await haritaKur();
+  else harita.resize();
+  if (!benBilgi) benYenile();
+  yenile(); clearInterval(yenileZaman); yenileZaman = setInterval(yenile, 15000);
+  webKonumBaslat();
+  const m = /#olay=([0-9a-f]+)/.exec(location.hash); if (m) setTimeout(() => olayaGit(m[1]), 1200);
+}
+
+async function yenile() {
+  if (document.hidden || !kimlik || $('#harita-ekran').classList.contains('gizli')) return;
+  try { veri = await api('/harita'); ciz(); }
+  catch (e) {
+    if (e.durum === 401) { await benYenile(); return; }
+    if (e.durum === 403) { location.hash = '#kurulum'; return; }
+    if (e.ag) $('#kac-kisi').textContent = '· çevrimdışı';
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { yenile(); webKonumBaslat(); } else webKonumDurdur(); });
+
+function isaretEl(k) {
+  const el = document.createElement('div');
+  el.className = 'isaret';
+  el.innerHTML = '<div class="nokta"></div><div class="ad"></div>';
+  el.addEventListener('click', (e) => { e.stopPropagation(); kisiSayfa(k.id); });
+  return el;
+}
+
+function ciz() {
+  if (!harita || !veri) return;
+  const simdi = Date.now();
+  const gorunen = veri.kisiler.filter((k) => k.son);
+  const aktif = gorunen.filter((k) => (simdi - k.son.tst) / 1000 < ESKI_SN).length;
+  $('#kac-kisi').textContent = '· ' + aktif + '/' + veri.kisiler.length + ' aktif';
+  const ben = veri.kisiler.find((k) => k.id === veri.ben);
+  $('#gizle-dugme').classList.toggle('etkin', !!(ben && ben.gizli));
+  $('#gizle-dugme').innerHTML = ben && ben.gizli ? '<span>👁</span>Görün' : '<span>🙈</span>Gizle';
+  const kalan = new Set();
+  for (const k of gorunen) {
+    kalan.add(k.id);
+    let m = isaretler.get(k.id);
+    if (!m) { m = new maplibregl.Marker({ element: isaretEl(k), anchor: 'bottom' }).setLngLat([k.son.lon, k.son.lat]).addTo(harita); isaretler.set(k.id, m); }
+    m.setLngLat([k.son.lon, k.son.lat]);
+    const el = m.getElement(), eski = (simdi - k.son.tst) / 1000 >= ESKI_SN;
+    el.classList.toggle('eski', eski); el.classList.toggle('ben', k.id === veri.ben);
+    const n = el.querySelector('.nokta'); n.style.background = k.renk; n.textContent = k.tid;
+    el.querySelector('.ad').textContent = (k.id === veri.ben ? 'Sen' : k.ad) + (eski ? ' · ' + once(k.son.tst) : '') + (k.gizli ? ' 🙈' : '');
+  }
+  for (const [id, m] of isaretler) if (!kalan.has(id)) { m.remove(); isaretler.delete(id); }
+  // izler
+  const ozellik = [];
+  for (const k of veri.kisiler) {
+    if (!(tumIzler || izlenen === k.id) || !k.iz || k.iz.length < 1) continue;
+    const c = k.iz.map((p) => [p[1], p[0]]);
+    if (c.length > 1) ozellik.push({ type: 'Feature', properties: { renk: k.renk }, geometry: { type: 'LineString', coordinates: c } });
+    for (const p of c) ozellik.push({ type: 'Feature', properties: { renk: k.renk }, geometry: { type: 'Point', coordinates: p } });
+  }
+  if (haritaHazir) harita.getSource('iz').setData({ type: 'FeatureCollection', features: ozellik });
+  olaylariCiz();
+}
+
+function olaylariCiz() {
+  const kalan = new Set();
+  let acil = null, bulusma = null;
+  for (const o of veri.olaylar || []) {
+    kalan.add(o.id);
+    if (!olayIsaretleri.has(o.id)) {
+      const el = document.createElement('div');
+      el.className = 'olay-isaret' + (o.tur === 'acil' ? ' acil' : '');
+      el.textContent = o.tur === 'acil' ? '🚨' : '📍';
+      el.title = o.ad + (o.not ? ': ' + o.not : '');
+      el.addEventListener('click', (e) => { e.stopPropagation(); olaySayfa(o.id); });
+      olayIsaretleri.set(o.id, new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([o.lon, o.lat]).addTo(harita));
+    }
+    if (gizlenenOlaylar.has(o.id)) continue;
+    if (o.tur === 'acil' && (!acil || o.zaman > acil.zaman)) acil = o;
+    if (o.tur === 'bulusma' && Date.now() - o.zaman < 3600000 && (!bulusma || o.zaman > bulusma.zaman)) bulusma = o;
+  }
+  for (const [id, m] of olayIsaretleri) if (!kalan.has(id)) { m.remove(); olayIsaretleri.delete(id); }
+  if (bulusmaSec) return;
+  const s = $('#serit'), o = acil || bulusma;
+  if (!o) { s.classList.add('gizli'); return; }
+  s.className = 'serit ' + (o.tur === 'acil' ? 'acil' : 'bilgi');
+  const kendi = o.kimden === veri.ben;
+  s.innerHTML = `<div class="metin"><b>${o.tur === 'acil' ? '🚨 ACİL' : '📍 Buluşma'}</b> · ${esc(kendi ? 'Sen' : o.ad)}${o.not ? ': ' + esc(o.not) : ''}<br><small>${once(o.zaman)}${benimKonum ? ' · ' + mYaz(mesafe(benimKonum, o)) : ''}</small></div><button data-git>Göster</button><button data-kapat>${kendi ? 'Kaldır' : 'Kapat'}</button>`;
+  s.querySelector('[data-git]').onclick = () => olayaGit(o.id);
+  s.querySelector('[data-kapat]').onclick = async () => {
+    if (kendi) { try { await api('/olay-kapat', { method: 'POST', govde: { id: o.id } }); } catch { } yenile(); }
+    gizlenenOlaylar.add(o.id); ls.koy('kayak-gizlenen-olay', [...gizlenenOlaylar].slice(-50)); olaylariCiz();
+  };
+  s.classList.remove('gizli');
+}
+
+function olayaGit(id) {
+  const o = veri && (veri.olaylar || []).find((x) => x.id === id);
+  if (!o) return;
+  harita.flyTo({ center: [o.lon, o.lat], zoom: Math.max(harita.getZoom(), 15.5) });
+  olaySayfa(id);
+}
+function olaySayfa(id) {
+  const o = (veri.olaylar || []).find((x) => x.id === id); if (!o) return;
+  sayfaAc(`<b>${o.tur === 'acil' ? '🚨 Acil' : '📍 Buluşma noktası'}</b><p>${esc(o.ad)}${o.not ? ': ' + esc(o.not) : ''}<br><span class="alt">${once(o.zaman)}${benimKonum ? ' · sana ' + mYaz(mesafe(benimKonum, o)) : ''}</span></p>
+    <a class="dugme ana" target="_blank" rel="noopener" href="${IOS ? `https://maps.apple.com/?daddr=${o.lat},${o.lon}&dirflg=w` : `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lon}&travelmode=walking`}">Yol tarifi</a>
+    ${o.kimden === veri.ben ? '<button class="dugme" data-kaldir>Kaldır</button>' : ''}`);
+  const k = $('#sayfa [data-kaldir]');
+  if (k) k.onclick = async () => { try { await api('/olay-kapat', { method: 'POST', govde: { id } }); } catch { } $('#sayfa').classList.add('gizli'); yenile(); };
+}
+
+function sayfaAc(html) { const s = $('#sayfa'); s.innerHTML = '<div class="tutamac"></div>' + html; s.classList.remove('gizli'); }
+
+function kisiSayfa(id) {
+  const k = veri.kisiler.find((x) => x.id === id); if (!k) return;
+  const s = k.son, bilgi = [];
+  if (s) {
+    bilgi.push(once(s.tst));
+    if (benimKonum && k.id !== veri.ben) bilgi.push(mYaz(mesafe(benimKonum, s)) + ' uzakta');
+    if (s.vel != null && (Date.now() - s.tst) < 120000) bilgi.push(s.vel + ' km/sa');
+    if (s.batt != null) bilgi.push('🔋 %' + s.batt);
+    if (s.kaynak === 'web') bilgi.push('sayfadan');
+  }
+  sayfaAc(`<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.id === veri.ben ? k.ad + ' (sen)' : k.ad)}</b><small>${esc(bilgi.join(' · ') || 'konum yok')}</small></div></div>
+    <button class="dugme ana" data-iz>${izlenen === k.id ? 'Geçmişi gizle' : 'Son 15 dk geçmişi göster'}</button>
+    ${s ? '<button class="dugme" data-git>Haritada göster</button>' : ''}`);
+  $('#sayfa [data-iz]').onclick = () => {
+    izlenen = izlenen === k.id ? null : k.id; ciz(); kisiSayfa(id);
+    if (izlenen && k.iz && k.iz.length > 1) {
+      const b = new maplibregl.LngLatBounds(); k.iz.forEach((p) => b.extend([p[1], p[0]])); harita.fitBounds(b, { padding: 80, maxZoom: 16.5 });
+    }
+  };
+  const g = $('#sayfa [data-git]'); if (g) g.onclick = () => harita.flyTo({ center: [s.lon, s.lat], zoom: Math.max(harita.getZoom(), 15.5) });
+}
+
+$('#kisiler-ac').onclick = () => {
+  if (!veri) return;
+  const sirali = [...veri.kisiler].sort((a, b) => (b.son ? b.son.tst : 0) - (a.son ? a.son.tst : 0));
+  sayfaAc(`<div style="display:flex;align-items:center"><b style="flex:1">Kişiler (${veri.kisiler.length})</b><button class="dugme" data-tum>${tumIzler ? 'İzleri gizle' : 'Herkesin izi'}</button></div>` +
+    sirali.map((k) => `<div class="satir" data-id="${k.id}" style="cursor:pointer"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.id === veri.ben ? k.ad + ' (sen)' : k.ad)}</b><small>${k.son ? once(k.son.tst) + (benimKonum && k.id !== veri.ben ? ' · ' + mYaz(mesafe(benimKonum, k.son)) : '') : 'henüz konum yok'}</small></div></div>`).join(''));
+  $('#sayfa [data-tum]').onclick = () => { tumIzler = !tumIzler; ciz(); $('#kisiler-ac').click(); };
+  document.querySelectorAll('#sayfa .satir[data-id]').forEach((el) => el.onclick = () => {
+    const k = veri.kisiler.find((x) => x.id === el.dataset.id);
+    if (k && k.son) harita.flyTo({ center: [k.son.lon, k.son.lat], zoom: Math.max(harita.getZoom(), 15.5) });
+    kisiSayfa(el.dataset.id);
+  });
+};
+
+$('#beni-ortala').onclick = () => {
+  const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
+  const p = benimKonum || (ben && ben.son);
+  if (p) harita.flyTo({ center: [p.lon, p.lat], zoom: Math.max(harita.getZoom(), 15.5) });
+  else bildir('Konumun henüz gelmedi.');
+};
+
+$('#gizle-dugme').onclick = async () => {
+  const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
+  const yeni = !(ben && ben.gizli);
+  try { await api('/gizle', { method: 'POST', govde: { gizli: yeni } }); bildir(yeni ? 'Gizlendin: diğerleri seni görmüyor.' : 'Tekrar görünüyorsun.'); yenile(); }
+  catch (e) { bildir(e.message); }
+};
+
+$('#bulusma-dugme').onclick = () => {
+  bulusmaSec = !bulusmaSec;
+  $('#bulusma-dugme').classList.toggle('etkin', bulusmaSec);
+  const s = $('#serit');
+  if (bulusmaSec) { s.className = 'serit bilgi'; s.innerHTML = '<div class="metin">📍 Haritada buluşma noktasına dokun</div><button data-vazgec>Vazgeç</button>'; s.querySelector('[data-vazgec]').onclick = () => $('#bulusma-dugme').click(); }
+  else olaylariCiz();
+};
+function bulusmaNoktasi(ll) {
+  bulusmaSec = false; $('#bulusma-dugme').classList.remove('etkin');
+  sayfaAc(`<b>📍 Buluşma noktası</b><label class="etiket">Not (isteğe bağlı)</label><input type="text" id="bulusma-not" maxlength="80" placeholder="Örn. lift altında, 15 dk sonra">
+    <button class="dugme ana" data-gonder>Herkese gönder</button><button class="dugme" data-vazgec>Vazgeç</button>`);
+  $('#sayfa [data-vazgec]').onclick = () => { $('#sayfa').classList.add('gizli'); olaylariCiz(); };
+  $('#sayfa [data-gonder]').onclick = async () => {
+    try { await api('/olay', { method: 'POST', govde: { tur: 'bulusma', lat: ll.lat, lon: ll.lng, not: $('#bulusma-not').value } }); bildir('Buluşma noktası gönderildi ✓'); $('#sayfa').classList.add('gizli'); yenile(); }
+    catch (e) { bildir(e.message); }
+  };
+}
+
+// Acil: 2 saniye basılı tut
+(() => {
+  const d = $('#acil-dugme'), dolgu = d.querySelector('i');
+  let t0 = 0, z = null;
+  const birak = () => { clearInterval(z); z = null; dolgu.style.width = '0'; };
+  const bas = (e) => {
+    e.preventDefault(); t0 = Date.now(); clearInterval(z);
+    z = setInterval(() => {
+      const o = Math.min(1, (Date.now() - t0) / 2000); dolgu.style.width = o * 100 + '%';
+      if (o >= 1) { birak(); acilGonder(); }
+    }, 50);
+  };
+  d.addEventListener('pointerdown', bas); ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => d.addEventListener(ev, birak));
+  d.addEventListener('click', () => { if (!z) bildir('Acil için 2 saniye basılı tut.'); });
+})();
+async function acilGonder() {
+  const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
+  const p = benimKonum || (ben && ben.son);
+  if (!p) { bildir('Konumun yok; acil gönderilemedi.', 4000); return; }
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  try { await api('/olay', { method: 'POST', govde: { tur: 'acil', lat: p.lat, lon: p.lon } }); bildir('🚨 Acil uyarı herkese gönderildi', 4000); yenile(); }
+  catch (e) { bildir('Gönderilemedi: ' + e.message, 4000); }
+}
+
+// Sayfa açıkken web konumu (OwnTracks'e yedek)
+function webKonumBaslat() {
+  if (izleyici != null || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
+  izleyici = navigator.geolocation.watchPosition((p) => {
+    benimKonum = { lat: p.coords.latitude, lon: p.coords.longitude };
+    if (Date.now() - sonWebGonderim > 30000 && p.coords.accuracy < 150) {
+      sonWebGonderim = Date.now();
+      api('/konum', { method: 'POST', govde: { lat: benimKonum.lat, lon: benimKonum.lon, acc: p.coords.accuracy } }).catch(() => { });
+    }
+  }, () => { }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+}
+function webKonumDurdur() { if (izleyici != null) { navigator.geolocation.clearWatch(izleyici); izleyici = null; } }
+
+$('#menu-ac').onclick = () => {
+  const yon = !!aksiBelirtec();
+  sayfaAc(`<b>Menü</b>
+    <button class="dugme tam" data-a="kurulum">⚙️ Kurulum adımları (OwnTracks, ana ekran)</button>
+    <button class="dugme tam" data-a="bildirim">🔔 Bildirimleri aç</button>
+    ${yon ? '<button class="dugme tam" data-a="yonetim">🛠 Yönetim (onaylar, ayarlar)</button>' : ''}
+    <p class="alt">Harita telefonda saklanır, internetsiz de açılır. Başkalarının yeri internet gelince güncellenir.</p>`);
+  const s = $('#sayfa');
+  s.querySelector('[data-a=kurulum]').onclick = () => { s.classList.add('gizli'); location.hash = '#kurulum'; };
+  s.querySelector('[data-a=bildirim]').onclick = () => bildirimAc(false);
+  const y = s.querySelector('[data-a=yonetim]'); if (y) y.onclick = () => { s.classList.add('gizli'); location.hash = '#yonetim'; };
+};
+
+// ---------------- 4. yönetim ----------------
+let yZaman = null, yVeri = null;
+async function yonetimAc() {
+  $('#y-haritaya').onclick = (e) => { e.preventDefault(); location.hash = ''; };
+  if (!aksiBelirtec()) { $('#y-hata').innerHTML = 'Önce <a href="/Aksi/" style="color:var(--mavi)">Aksi</a>\'de yönetici olarak giriş yap.'; return; }
+  await yonetimYenile(true);
+  clearInterval(yZaman); yZaman = setInterval(() => { if (!document.hidden && location.hash === '#yonetim') yonetimYenile(false); }, 20000);
+}
+async function yonetimYenile(formuDoldur) {
+  try { yVeri = await api('/y/liste', { yonetici: true }); $('#y-hata').textContent = ''; }
+  catch (e) { $('#y-hata').textContent = e.message; return; }
+  const a = yVeri.ayar;
+  const modAd = { 2: 'hareket (sık)', 1: 'seyrek', '-1': 'sessiz' }[yVeri.mod];
+  $('#y-durum').textContent = `Bugün ${yVeri.istekBugun.toLocaleString('tr')} istek (sigorta ${yVeri.sigorta.toLocaleString('tr')}). Telefonlar şu an: ${modAd}.`;
+  const bekleyen = yVeri.kisiler.filter((k) => k.durum === 'bekliyor');
+  $('#y-bekleyen').innerHTML = bekleyen.length ? bekleyen.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${once(k.kayit)}</small></div><button class="dugme ana" data-onay="${k.id}">Onayla</button><button class="dugme" data-red="${k.id}">Reddet</button></div>`).join('') : '<span class="alt">Bekleyen yok.</span>';
+  const onayli = yVeri.kisiler.filter((k) => k.durum === 'onayli');
+  $('#y-grup').innerHTML = onayli.length ? onayli.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${k.son ? once(k.son.tst) + (k.son.kaynak === 'ot' ? ' · OwnTracks' : ' · sayfa') + (k.son.batt != null ? ' · 🔋%' + k.son.batt : '') : 'konum yok'}${k.gizli ? ' · gizli' : ''}${k.bildirim ? ' · 🔔' : ''}</small></div><button class="dugme" data-sil="${k.id}">Çıkar</button></div>`).join('') : '<span class="alt">Henüz kimse yok.</span>';
+  document.querySelectorAll('#yonetim [data-onay]').forEach((b) => b.onclick = () => yIslem('/y/onay', { id: b.dataset.onay }));
+  document.querySelectorAll('#yonetim [data-red]').forEach((b) => b.onclick = () => yIslem('/y/sil', { id: b.dataset.red }));
+  document.querySelectorAll('#yonetim [data-sil]').forEach((b) => b.onclick = () => confirm('Gruptan çıkarılsın mı?') && yIslem('/y/sil', { id: b.dataset.sil }));
+  $('#y-takip-durum').textContent = a.bitti ? 'Takip KAPALI.' : 'Takip açık.' + (a.bitis ? ' Otomatik bitiş: ' + new Date(a.bitis).toLocaleString('tr') : '');
+  if (formuDoldur) {
+    $('#y-acilis').value = a.acilis; $('#y-kapanis').value = a.kapanis; $('#y-aralik').value = a.aralik; $('#y-mesafe').value = a.mesafe;
+    if (a.bitis) { const d = new Date(a.bitis - new Date().getTimezoneOffset() * 60000); $('#y-bitis').value = d.toISOString().slice(0, 16); }
+  }
+}
+async function yIslem(yol, govde, mesaj) {
+  try { await api(yol, { method: 'POST', govde, yonetici: true }); if (mesaj) bildir(mesaj); await yonetimYenile(false); }
+  catch (e) { bildir(e.message, 4000); }
+}
+$('#y-ayar-kaydet').onclick = () => yIslem('/y/ayar', { acilis: $('#y-acilis').value, kapanis: $('#y-kapanis').value, aralik: +$('#y-aralik').value, mesafe: +$('#y-mesafe').value }, 'Kaydedildi ✓');
+$('#y-bitis-kaydet').onclick = () => { const v = $('#y-bitis').value; yIslem('/y/ayar', { bitis: v ? new Date(v).getTime() : null }, 'Bitiş kaydedildi ✓'); };
+$('#y-bitir').onclick = () => confirm('Takip şimdi bitsin mi? Telefonlar sessiz moda geçer.') && yIslem('/y/ayar', { bitti: true, bitis: null }, 'Takip bitti');
+$('#y-baslat').onclick = () => yIslem('/y/ayar', { bitti: false }, 'Takip açık');
+$('#y-bildirim').onclick = () => bildirimAc(true);
+$('#y-sifirla').onclick = () => { const v = prompt('Herkes ve tüm veriler silinecek. Onay için SİL yaz:'); if (v === 'SİL') yIslem('/y/sifirla', { onay: 'SİL' }, 'Silindi'); };
+
+// ---------------- başlangıç ----------------
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+if (location.pathname.endsWith('/index.html')) history.replaceState(null, '', location.pathname.replace(/index\.html$/, '') + location.hash);
+(async () => {
+  yonlendir();
+  if (kimlik && location.hash !== '#yonetim') { await benYenile(); if (kimlik && benBilgi && benBilgi.durum !== 'onayli' && !$('#harita-ekran').classList.contains('gizli')) yonlendir(); }
+})();

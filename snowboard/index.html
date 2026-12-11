@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Aksi Kayak</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f1430">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kayak">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="kutuphane/maplibre-gl.css">
+<style>
+:root{--zemin:#0f1430;--p1:#181f45;--p2:#20295a;--cizgi:#2c3670;--vurgu:#4a63ff;--sari:#ffbf5e;--iyi:#36d39a;--mavi:#4fc3ff;--tehlike:#ff6b81;--yazi:#e8ecff;--soluk:#9aa3d6;
+ --ust:env(safe-area-inset-top,0px);--alt:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--zemin);color:var(--yazi);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}
+.gizli{display:none!important}
+.ekran{position:fixed;inset:0;overflow:auto;padding:calc(var(--ust) + 18px) 18px calc(var(--alt) + 24px)}
+.kutu{max-width:460px;margin:0 auto}
+h1{font-size:26px;margin:8px 0 4px;letter-spacing:.3px}
+h2{font-size:18px;margin:22px 0 10px}
+.alt{color:var(--soluk);font-size:14px}
+.kart{background:var(--p1);border:1px solid var(--cizgi);border-radius:16px;padding:16px;margin:12px 0}
+.adim{display:flex;gap:12px;align-items:flex-start}
+.adim .no{flex:0 0 32px;height:32px;border-radius:50%;background:var(--p2);display:grid;place-items:center;font-weight:700;border:1px solid var(--cizgi)}
+.adim.tamam .no{background:var(--iyi);color:#04261a;border-color:var(--iyi)}
+.adim .ic{flex:1;min-width:0}
+.adim b{display:block;margin-bottom:4px}
+.dugme{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--cizgi);background:var(--p2);font-weight:600;cursor:pointer;text-decoration:none;color:var(--yazi);margin:6px 6px 0 0}
+.dugme.ana{background:var(--vurgu);border-color:var(--vurgu);color:#fff}
+.dugme.tehlike{background:#3a1424;border-color:var(--tehlike);color:#ffd3db}
+.dugme.tam{width:100%}
+.dugme:disabled{opacity:.45}
+input[type=text],input[type=time],input[type=number],input[type=datetime-local]{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--cizgi);background:var(--zemin);padding:0 14px;font-size:18px}
+.hata{color:var(--tehlike);min-height:20px;font-size:14px;margin-top:6px}
+.bekle{display:inline-block;width:14px;height:14px;border:2px solid var(--soluk);border-top-color:transparent;border-radius:50%;animation:don 1s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes don{to{transform:rotate(360deg)}}
+
+/* harita */
+#harita-ekran{position:fixed;inset:0}
+#harita{position:absolute;inset:0;background:#141a3a}
+.ust-cubuk{position:absolute;left:0;right:0;top:0;padding:calc(var(--ust) + 8px) 10px 8px;display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5}
+.ust-cubuk>*{pointer-events:auto}
+.hap{background:rgba(24,31,69,.92);border:1px solid var(--cizgi);border-radius:14px;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px;backdrop-filter:blur(6px)}
+.hap.yuvarlak{width:48px;justify-content:center;padding:0;font-size:20px;cursor:pointer}
+.bosluk{flex:1}
+.alt-cubuk{position:absolute;left:0;right:0;bottom:0;padding:8px 10px calc(var(--alt) + 10px);display:flex;gap:8px;z-index:5;justify-content:center}
+.alt-cubuk button{flex:1;max-width:110px;min-height:62px;border-radius:16px;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;cursor:pointer;position:relative;overflow:hidden;backdrop-filter:blur(6px)}
+.alt-cubuk button span{font-size:22px;line-height:1}
+.alt-cubuk button.etkin{border-color:var(--sari);color:var(--sari)}
+#acil-dugme{border-color:var(--tehlike);color:#ffd3db}
+#acil-dugme i{position:absolute;left:0;bottom:0;height:100%;width:0;background:rgba(255,107,129,.45);transition:width .1s linear}
+.serit{position:absolute;left:10px;right:10px;top:calc(var(--ust) + 62px);z-index:6;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.serit.acil{background:#5a1326;border:1px solid var(--tehlike);animation:nabiz 1.2s ease-in-out infinite}
+.serit.bilgi{background:var(--p2);border:1px solid var(--vurgu)}
+.serit .metin{flex:1}
+.serit button{min-height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.2);padding:0 10px;font-weight:600}
+@keyframes nabiz{50%{box-shadow:0 0 0 6px rgba(255,107,129,.25)}}
+
+.isaret{display:flex;flex-direction:column;align-items:center;cursor:pointer;transform:translateY(-14px)}
+.isaret .nokta{width:30px;height:30px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;font-size:11px;font-weight:800;color:#0f1430;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.isaret.ben .nokta{outline:3px solid rgba(74,99,255,.6);outline-offset:2px}
+.isaret .ad{margin-top:3px;background:rgba(15,20,48,.88);border-radius:8px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.isaret.eski .nokta{filter:grayscale(1) brightness(.75)}
+.isaret.eski .ad{color:var(--soluk)}
+.olay-isaret{font-size:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));cursor:pointer}
+.olay-isaret.acil{animation:zip 1s ease-in-out infinite}
+@keyframes zip{50%{transform:scale(1.25)}}
+
+.sayfa{position:absolute;left:0;right:0;bottom:0;z-index:8;background:var(--p1);border-top:1px solid var(--cizgi);border-radius:20px 20px 0 0;padding:14px 16px calc(var(--alt) + 16px);max-height:70vh;overflow:auto;box-shadow:0 -10px 30px rgba(0,0,0,.4)}
+.sayfa .tutamac{width:40px;height:5px;border-radius:3px;background:var(--cizgi);margin:0 auto 10px}
+.satir{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--cizgi)}
+.satir:last-child{border-bottom:0}
+.satir .renk{width:28px;height:28px;border-radius:50%;flex:0 0 28px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#0f1430}
+.satir .ic{flex:1;min-width:0}
+.satir .ic small{display:block;color:var(--soluk)}
+.rozet{font-size:12px;border-radius:8px;padding:2px 8px;background:var(--p2);border:1px solid var(--cizgi)}
+.rozet.bekliyor{border-color:var(--sari);color:var(--sari)}
+.izgara{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
+.maplibregl-ctrl-attrib{font-size:10px;background:rgba(15,20,48,.7)!important;color:var(--soluk)}
+.maplibregl-ctrl-attrib a{color:var(--soluk)}
+.maplibregl-ctrl-bottom-right{bottom:calc(var(--alt) + 84px)}
+#bildirim-kutu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--alt) + 92px);z-index:20;background:var(--p2);border:1px solid var(--cizgi);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+</style>
+</head>
+<body>
+
+<!-- 1. Katılım -->
+<section id="giris" class="ekran gizli">
+ <div class="kutu">
+  <div style="font-size:44px;margin-top:20px">🏂</div>
+  <h1>Aksi Kayak</h1>
+  <p class="alt">Sarıkamış grubu: kayarken herkes birbirinin yerini görür. Adını yaz, onaydan sonra haritaya girersin.</p>
+  <div class="kart">
+   <label class="etiket" for="ad">Adın</label>
+   <input id="ad" type="text" maxlength="24" autocomplete="name" placeholder="Örn. Taylan">
+   <div class="hata" id="giris-hata"></div>
+   <button class="dugme ana tam" id="katil">Katıl</button>
+  </div>
+ </div>
+</section>
+
+<!-- 2. Kurulum adımları -->
+<section id="kurulum" class="ekran gizli">
+ <div class="kutu">
+  <h1>Merhaba <span id="k-ad"></span></h1>
+  <p class="alt">Telefon cebindeyken de konumun gitsin diye 4 kısa adım var. Bir kere yapman yeterli.</p>
+
+  <div class="kart adim" id="adim-indir"><div class="no">1</div><div class="ic">
+   <b>OwnTracks'i indir</b>
+   <span class="alt">Ücretsiz. Konumunu yalnız bu gruba gönderir, reklam ve hesap yok.</span><br>
+   <a class="dugme ana" id="ot-ios" target="_blank" rel="noopener" href="https://apps.apple.com/app/owntracks/id692424691"> App Store'dan indir</a>
+   <a class="dugme ana" id="ot-android" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=org.owntracks.android">▶ Google Play'den indir</a>
+   <br><button class="dugme" id="indirdim">İndirdim</button>
+  </div></div>
+
+  <div class="kart adim" id="adim-onay"><div class="no">2</div><div class="ic">
+   <b>Onay</b>
+   <span class="alt" id="onay-metin"><span class="bekle"></span>Taylan'ın onayı bekleniyor…</span>
+  </div></div>
+
+  <div class="kart adim" id="adim-bagla"><div class="no">3</div><div class="ic">
+   <b>OwnTracks'i bağla</b>
+   <span class="alt">Düğmeye dokun, OwnTracks açılıp ayarları kendisi alır. Konum izni sorulunca <b style="display:inline">“Her zaman izin ver”</b> seç.</span><br>
+   <a class="dugme ana" id="ot-bagla" href="#">OwnTracks'i bağla</a>
+   <div class="alt" id="bagla-not" style="margin-top:8px"></div>
+  </div></div>
+
+  <div class="kart adim" id="adim-ekle"><div class="no">4</div><div class="ic">
+   <b>Ana ekrana ekle ve bildirimleri aç</b>
+   <span class="alt" id="ekle-metin"></span><br>
+   <button class="dugme ana" id="ana-ekrana-ekle">📲 Ana ekrana ekle</button>
+   <button class="dugme" id="bildirim-ac">🔔 Bildirimleri aç</button>
+  </div></div>
+
+  <button class="dugme ana tam" id="haritaya-gec" disabled>Haritaya geç</button>
+  <p class="alt" style="text-align:center;margin-top:16px"><a href="#" id="kayit-sil" style="color:var(--soluk)">Bu cihazdaki kaydı sil</a></p>
+ </div>
+</section>
+
+<!-- 3. Harita -->
+<section id="harita-ekran" class="gizli">
+ <div id="harita"></div>
+ <div class="ust-cubuk">
+  <div class="hap"><span>🏂</span><b>Sarıkamış</b><span class="alt" id="kac-kisi"></span></div>
+  <div class="bosluk"></div>
+  <div class="hap yuvarlak" id="menu-ac" title="Menü">☰</div>
+ </div>
+ <div id="serit" class="serit gizli"></div>
+ <div class="alt-cubuk">
+  <button id="beni-ortala"><span>◎</span>Ben</button>
+  <button id="kisiler-ac"><span>👥</span>Kişiler</button>
+  <button id="bulusma-dugme"><span>📍</span>Buluşalım</button>
+  <button id="gizle-dugme"><span>🙈</span>Gizle</button>
+  <button id="acil-dugme"><i></i><span>🚨</span>Acil</button>
+ </div>
+ <div id="sayfa" class="sayfa gizli"></div>
+</section>
+
+<!-- 4. Yönetim -->
+<section id="yonetim" class="ekran gizli">
+ <div class="kutu">
+  <div style="display:flex;align-items:center;gap:8px">
+   <a class="dugme" href="/Aksi/">‹ Aksi</a><div class="bosluk"></div><a class="dugme" href="#" id="y-haritaya">Harita</a>
+  </div>
+  <h1>Kayak yönetimi</h1>
+  <p class="alt" id="y-durum"></p>
+  <div id="y-hata" class="hata"></div>
+  <h2>Onay bekleyenler</h2><div class="kart" id="y-bekleyen"></div>
+  <h2>Grup</h2><div class="kart" id="y-grup"></div>
+  <h2>Pil ve gönderim ayarları</h2>
+  <div class="kart">
+   <div class="izgara">
+    <div><label class="etiket">Lift açılış</label><input type="time" id="y-acilis"></div>
+    <div><label class="etiket">Lift kapanış</label><input type="time" id="y-kapanis"></div>
+    <div><label class="etiket">Gönderim aralığı (sn)</label><input type="number" id="y-aralik" min="5" max="600"></div>
+    <div><label class="etiket">Gönderim mesafesi (m)</label><input type="number" id="y-mesafe" min="10" max="1000"></div>
+   </div>
+   <p class="alt">Lift saatlerinde OwnTracks “hareket” modunda sık gönderir, dışında “seyrek” moda geçer (pil neredeyse harcanmaz). Değişiklik her telefona bir sonraki konum gönderiminde uygulanır.</p>
+   <button class="dugme ana" id="y-ayar-kaydet">Kaydet</button>
+  </div>
+  <h2>Takip</h2>
+  <div class="kart">
+   <label class="etiket">Otomatik bitiş (dönüş)</label><input type="datetime-local" id="y-bitis">
+   <button class="dugme" id="y-bitis-kaydet">Bitişi kaydet</button>
+   <p class="alt" id="y-takip-durum"></p>
+   <button class="dugme tehlike" id="y-bitir">Takibi şimdi bitir</button>
+   <button class="dugme" id="y-baslat">Takibi aç</button>
+  </div>
+  <h2>Bildirim</h2>
+  <div class="kart"><p class="alt">Yeni katılım ve acil durumlar bu cihaza bildirim olarak gelsin. iPhone'da sayfa ana ekrana eklenmiş olmalı.</p><button class="dugme ana" id="y-bildirim">🔔 Yönetici bildirimlerini aç</button></div>
+  <h2>Tatil bitti</h2>
+  <div class="kart"><p class="alt">Bütün katılımcıları, konumları ve bildirimleri siler; takip kapanır. Telefonlar bir sonraki bağlantıda sessiz moda geçer. Katılımcılar OwnTracks'i silebilir.</p><button class="dugme tehlike" id="y-sifirla">Herkesi ve verileri sil</button></div>
+ </div>
+</section>
+
+<div id="bildirim-kutu" class="gizli"></div>
+<script src="kutuphane/pmtiles.js"></script>
+<script src="kutuphane/basemaps.js"></script>
+<script type="module" src="uygulama.js"></script>
+</body>
+</html>
