@@ -2,7 +2,7 @@
    Konum arka planda OwnTracks'ten gelir; bu sayfa haritayı gösterir, açıkken web konumunu da yollar. */
 import * as maplibregl from './kutuphane/maplibre-gl.mjs';
 
-const VARSAYILAN_SUNUCU = 'https://aksi-kayak.aksisystems.workers.dev';
+const VARSAYILAN_SUNUCU = 'https://aksi.aksisystems.workers.dev';
 const SUNUCU = (() => {
   try {
     const q = new URLSearchParams(location.search).get('sunucu');

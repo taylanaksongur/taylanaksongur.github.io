@@ -1,6 +1,6 @@
 /* Aksi Kayak service worker: offline harita + bildirim. */
-const SURUM = 'kayak-v1';
-const SUNUCU = (self.location.search.match(/sunucu=([^&]+)/) || [])[1] ? decodeURIComponent(self.location.search.match(/sunucu=([^&]+)/)[1]) : 'https://aksi-kayak.aksisystems.workers.dev';
+const SURUM = 'kayak-v2';
+const SUNUCU = (self.location.search.match(/sunucu=([^&]+)/) || [])[1] ? decodeURIComponent(self.location.search.match(/sunucu=([^&]+)/)[1]) : 'https://aksi.aksisystems.workers.dev';
 const KABUK = ['./', 'uygulama.js', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png',
   'kutuphane/maplibre-gl.mjs', 'kutuphane/maplibre-gl-worker.mjs', 'kutuphane/maplibre-gl.css', 'kutuphane/pmtiles.js', 'kutuphane/basemaps.js',
   'harita/sarikamis.pmtiles', 'harita/pistler.geojson', 'harita/sprites/dark.json', 'harita/sprites/dark.png', 'harita/sprites/dark@2x.json', 'harita/sprites/dark@2x.png',
