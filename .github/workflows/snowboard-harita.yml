@@ -1,0 +1,79 @@
+name: Snowboard offline haritası (Sarıkamış)
+# Bir kez çalışır: Protomaps günlük yapısından Sarıkamış bölgesini (vektör, PMTiles) keser,
+# yazı tipleri/semboller ile OSM pist-lift çizgilerini indirir ve snowboard/harita/ klasörüne yazar.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/snowboard-harita.yml']
+permissions:
+  contents: write
+jobs:
+  harita:
+    runs-on: ubuntu-latest
+    env:
+      BBOX: "42.47,40.26,42.64,40.37"   # batı,güney,doğu,kuzey — Sarıkamış kasabası + kayak merkezi
+      HEDEF: snowboard/harita
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: pmtiles aracı
+        run: |
+          gh release download -R protomaps/go-pmtiles --pattern '*Linux_x86_64.tar.gz' -O pm.tgz
+          tar xzf pm.tgz pmtiles && sudo mv pmtiles /usr/local/bin/
+      - name: Vektör harita kesiti
+        run: |
+          mkdir -p $HEDEF
+          for i in $(seq 0 10); do
+            D=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -sfI "https://build.protomaps.com/$D.pmtiles" >/dev/null; then echo "yapı: $D"; break; fi
+          done
+          pmtiles extract "https://build.protomaps.com/$D.pmtiles" $HEDEF/sarikamis.pmtiles --bbox=$BBOX --maxzoom=15
+          ls -la $HEDEF
+      - name: Yazı tipleri ve semboller
+        run: |
+          A=https://protomaps.github.io/basemaps-assets
+          for f in "Noto Sans Regular" "Noto Sans Medium" "Noto Sans Italic"; do
+            d="$HEDEF/fonts/$f"; mkdir -p "$d"; e=$(echo "$f" | sed 's/ /%20/g')
+            for r in 0-255 256-511 512-767 768-1023 1024-1279 8192-8447; do
+              curl -sf "$A/fonts/$e/$r.pbf" -o "$d/$r.pbf" || echo "yok: $f $r"
+            done
+          done
+          mkdir -p $HEDEF/sprites
+          for s in dark.json dark.png dark@2x.json dark@2x.png; do curl -sf "$A/sprites/v4/$s" -o "$HEDEF/sprites/$s"; done
+          ls -R $HEDEF
+      - name: Pistler ve liftler (OSM Overpass)
+        run: |
+          IFS=, read W S E N <<< "$BBOX"
+          Q="[out:json][timeout:90];(way[\"piste:type\"=\"downhill\"]($S,$W,$N,$E);way[\"aerialway\"]($S,$W,$N,$E);relation[\"piste:type\"=\"downhill\"]($S,$W,$N,$E););out geom;"
+          curl -sf --retry 3 -A "aksi-snowboard/1.0 (aksi.systems)" --data-urlencode "data=$Q" https://overpass-api.de/api/interpreter -o osm.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('osm.json'))
+          fs = []
+          keep = ('name', 'piste:type', 'piste:difficulty', 'piste:name', 'aerialway', 'ref')
+          for e in d['elements']:
+              t = e.get('tags', {})
+              props = {k: t[k] for k in keep if k in t}
+              if e['type'] == 'way' and 'geometry' in e:
+                  c = [[round(p['lon'], 6), round(p['lat'], 6)] for p in e['geometry']]
+                  closed = len(c) > 3 and c[0] == c[-1] and t.get('area') == 'yes'
+                  g = {'type': 'Polygon', 'coordinates': [c]} if closed else {'type': 'LineString', 'coordinates': c}
+                  fs.append({'type': 'Feature', 'properties': props, 'geometry': g})
+              elif e['type'] == 'relation':
+                  for m in e.get('members', []):
+                      if m.get('type') == 'way' and 'geometry' in m:
+                          c = [[round(p['lon'], 6), round(p['lat'], 6)] for p in m['geometry']]
+                          fs.append({'type': 'Feature', 'properties': props, 'geometry': {'type': 'LineString', 'coordinates': c}})
+          json.dump({'type': 'FeatureCollection', 'features': fs}, open('snowboard/harita/pistler.geojson', 'w'), ensure_ascii=False, separators=(',', ':'))
+          xs = [p[0] for f in fs for p in (f['geometry']['coordinates'][0] if f['geometry']['type'] == 'Polygon' else f['geometry']['coordinates'])]
+          ys = [p[1] for f in fs for p in (f['geometry']['coordinates'][0] if f['geometry']['type'] == 'Polygon' else f['geometry']['coordinates'])]
+          print(len(fs), 'öğe; sınır', min(xs), min(ys), max(xs), max(ys)) if xs else print('öğe yok')
+          PY
+      - name: Depoya yaz
+        run: |
+          date -u +%Y-%m-%dT%H:%MZ > $HEDEF/surum.txt
+          git config user.name "aksi-harita"; git config user.email "actions@users.noreply.github.com"
+          git add $HEDEF
+          git commit -m "Snowboard: Sarıkamış offline haritası güncellendi" || echo "değişiklik yok"
+          git push
