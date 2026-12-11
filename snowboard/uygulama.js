@@ -65,6 +65,7 @@ function yonlendir() {
   const h = location.hash;
   if (h === '#yonetim') { goster('#yonetim'); yonetimAc(); return; }
   if (!kimlik) { goster('#giris'); return; }
+  if (h === '#sohbet' && ls.al('kayak-kurulum-tamam') && !$('#harita-ekran').classList.contains('gizli')) { sohbetAc(); return; }
   if (h === '#kurulum' || !ls.al('kayak-kurulum-tamam') || (benBilgi && benBilgi.durum !== 'onayli')) { goster('#kurulum'); kurulumAc(); return; }
   goster('#harita-ekran'); haritaAc();
 }
@@ -241,11 +242,16 @@ async function haritaAc() {
   yenile(); clearInterval(yenileZaman); yenileZaman = setInterval(yenile, 15000);
   webKonumBaslat();
   const m = /#olay=([0-9a-f]+)/.exec(location.hash); if (m) setTimeout(() => olayaGit(m[1]), 1200);
+  if (location.hash === '#sohbet') sohbetAc();
+  rozetGuncelle();
 }
 
 async function yenile() {
   if (document.hidden || !kimlik || $('#harita-ekran').classList.contains('gizli')) return;
-  try { veri = await api('/harita'); ciz(); ilkGorunum(); }
+  try {
+    const v = await api('/harita?ms=' + sonMesajZamani());
+    mesajlariBirlestir(v.mesajlar || []); veri = v; ciz(); ilkGorunum();
+  }
   catch (e) {
     if (e.durum === 401) { await benYenile(); return; }
     if (e.durum === 403) { location.hash = '#kurulum'; return; }
@@ -423,6 +429,78 @@ function bulusmaNoktasi(ll) {
     catch (e) { bildir(e.message); }
   };
 }
+
+// ---------------- sohbet ----------------
+let mesajlar = (ls.al('kayak-mesajlar') || []).filter((x) => Date.now() - x.zaman < 24 * 3600000);
+let mesajKonum = false, sohbetZaman = null;
+const HAZIR = ['Liftteyim 🚡', 'Kafeye geçiyoruz ☕', '5 dk 🕔', 'Neredesiniz?', 'Bekliyorum 👋', 'Aşağıdayım ⬇️', 'Tamam 👍'];
+const sonMesajZamani = () => mesajlar.length ? mesajlar[mesajlar.length - 1].zaman : 0;
+function mesajlariBirlestir(yeni) {
+  if (!yeni.length) { rozetGuncelle(); return; }
+  const var_ = new Set(mesajlar.map((x) => x.id));
+  for (const x of yeni) if (!var_.has(x.id)) mesajlar.push(x);
+  mesajlar.sort((a, b) => a.zaman - b.zaman); mesajlar = mesajlar.slice(-200);
+  ls.koy('kayak-mesajlar', mesajlar);
+  if (!$('#sohbet').classList.contains('gizli')) { mesajlariCiz(); okundu(); }
+  rozetGuncelle();
+}
+const okundu = () => ls.koy('kayak-okunan', sonMesajZamani());
+function rozetGuncelle() {
+  const son = ls.al('kayak-okunan') || 0, benId = kimlik && kimlik.id;
+  const n = mesajlar.filter((x) => x.zaman > son && x.kimden !== benId).length;
+  const r = $('#okunmamis'); r.textContent = n > 9 ? '9+' : n; r.classList.toggle('gizli', !n || !$('#sohbet').classList.contains('gizli'));
+}
+const saat = (t) => new Date(t).toLocaleTimeString('tr', { hour: '2-digit', minute: '2-digit' });
+function mesajlariCiz() {
+  const k = $('#mesajlar'), altta = k.scrollHeight - k.scrollTop - k.clientHeight < 80;
+  k.innerHTML = mesajlar.length ? mesajlar.map((x) => {
+    const benim = kimlik && x.kimden === kimlik.id;
+    return `<div class="mesaj${benim ? ' benim' : ''}">${benim ? '' : `<div class="kim" style="color:${x.renk}">${esc(x.ad)}</div>`}<div>${esc(x.metin)}</div>${x.lat != null ? `<span class="konum" data-lat="${x.lat}" data-lon="${x.lon}">📍 Haritada gör</span>` : ''}<div class="zaman">${saat(x.zaman)}</div></div>`;
+  }).join('') : '<p class="alt" style="text-align:center;margin-top:30vh">Henüz mesaj yok. İlk mesajı sen yaz 👋</p>';
+  k.querySelectorAll('.konum').forEach((el) => el.onclick = () => {
+    sohbetKapat(); harita.flyTo({ center: [+el.dataset.lon, +el.dataset.lat], zoom: Math.max(harita.getZoom(), 16) });
+    if (sohbetIsaret) sohbetIsaret.remove();
+    const d = document.createElement('div'); d.className = 'olay-isaret'; d.textContent = '💬';
+    sohbetIsaret = new maplibregl.Marker({ element: d, anchor: 'bottom' }).setLngLat([+el.dataset.lon, +el.dataset.lat]).addTo(harita);
+    setTimeout(() => { if (sohbetIsaret) { sohbetIsaret.remove(); sohbetIsaret = null; } }, 60000);
+  });
+  if (altta || !k.dataset.ilk) { k.scrollTop = k.scrollHeight; k.dataset.ilk = '1'; }
+}
+let sohbetIsaret = null;
+function sohbetAc() {
+  $('#sayfa').classList.add('gizli');
+  $('#sohbet').classList.remove('gizli');
+  $('#hazir').innerHTML = HAZIR.map((h) => `<button>${esc(h)}</button>`).join('');
+  $('#hazir').querySelectorAll('button').forEach((b) => b.onclick = () => mesajGonder(b.textContent));
+  delete $('#mesajlar').dataset.ilk; mesajlariCiz(); okundu(); rozetGuncelle();
+  clearInterval(sohbetZaman);
+  sohbetZaman = setInterval(async () => {
+    if (document.hidden || $('#sohbet').classList.contains('gizli')) return;
+    try { const v = await api('/harita?ms=' + sonMesajZamani()); veri = v; mesajlariBirlestir(v.mesajlar || []); } catch { }
+  }, 5000);
+}
+function sohbetKapat() {
+  $('#sohbet').classList.add('gizli'); clearInterval(sohbetZaman); rozetGuncelle(); ciz();
+  if (location.hash === '#sohbet') history.replaceState(null, '', location.pathname);
+}
+async function mesajGonder(metin) {
+  metin = String(metin || '').trim(); if (!metin) return;
+  const govde = { metin };
+  if (mesajKonum) {
+    const ben = veri && veri.kisiler.find((k) => k.id === veri.ben), p = benimKonum || (ben && ben.son);
+    if (p) { govde.lat = p.lat; govde.lon = p.lon; } else bildir('Konumun yok, konumsuz gönderildi.');
+  }
+  try {
+    const o = await api('/mesaj', { method: 'POST', govde });
+    mesajlariBirlestir([o]); okundu(); mesajlariCiz(); $('#mesajlar').scrollTop = $('#mesajlar').scrollHeight;
+    $('#mesaj-metin').value = ''; mesajKonum = false; $('#mesaj-konum').classList.remove('etkin');
+  } catch (e) { bildir(e.ag ? 'İnternet yok, gönderilemedi' : e.message, 3500); }
+}
+$('#sohbet-ac').onclick = sohbetAc;
+$('#sohbet-kapat').onclick = sohbetKapat;
+$('#mesaj-gonder').onclick = () => mesajGonder($('#mesaj-metin').value);
+$('#mesaj-metin').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); mesajGonder($('#mesaj-metin').value); } });
+$('#mesaj-konum').onclick = () => { mesajKonum = !mesajKonum; $('#mesaj-konum').classList.toggle('etkin', mesajKonum); bildir(mesajKonum ? 'Konumun mesaja eklenecek' : 'Konum eklenmeyecek', 1800); };
 
 // Acil: 2 saniye basılı tut
 (() => {

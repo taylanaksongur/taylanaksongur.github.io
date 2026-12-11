@@ -92,6 +92,24 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 #ekle-balon .kapat{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:none;font-size:20px;color:#5a628f}
 #ekle-balon .ok{font-size:22px;display:block;text-align:center;margin-top:4px}
 @keyframes balon{50%{transform:translateY(-5px)}}
+#beni-ortala{position:absolute;right:10px;bottom:calc(var(--alt) + 124px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);font-size:24px;display:grid;place-items:center;cursor:pointer}
+.rozet-sayi{position:absolute;top:6px;right:10px;min-width:20px;height:20px;border-radius:10px;background:var(--tehlike);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+#sohbet{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
+#sohbet header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--cizgi)}
+#sohbet header b{flex:1;font-size:18px}
+#mesajlar{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
+.mesaj{max-width:80%;align-self:flex-start;background:var(--p1);border:1px solid var(--cizgi);border-radius:16px 16px 16px 4px;padding:8px 12px}
+.mesaj.benim{align-self:flex-end;background:#2a3a8f;border-color:var(--vurgu);border-radius:16px 16px 4px 16px}
+.mesaj .kim{font-size:12px;font-weight:700;margin-bottom:2px}
+.mesaj .zaman{font-size:11px;color:var(--soluk);margin-top:3px;text-align:right}
+.mesaj .konum{display:inline-block;margin-top:6px;border:1px solid var(--cizgi);border-radius:10px;padding:4px 10px;background:rgba(0,0,0,.2);font-size:13px;cursor:pointer}
+.hazir{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0;-webkit-overflow-scrolling:touch}
+.hazir button{flex:0 0 auto;min-height:38px;border-radius:19px;border:1px solid var(--cizgi);background:var(--p2);padding:0 14px;font-size:14px;font-weight:600}
+.yaz{display:flex;gap:8px;padding:8px 12px calc(var(--alt) + 10px)}
+.yaz input{flex:1;min-height:46px;border-radius:23px;border:1px solid var(--cizgi);background:var(--p1);padding:0 16px;font-size:16px}
+.yaz button{min-width:46px;min-height:46px;border-radius:23px;border:1px solid var(--cizgi);background:var(--p2);font-size:18px}
+.yaz button.etkin{border-color:var(--sari);color:var(--sari)}
+.yaz button.gonder{background:var(--vurgu);border-color:var(--vurgu);color:#fff;font-weight:700;padding:0 16px;font-size:15px}
 #bildirim-kutu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--alt) + 92px);z-index:20;background:var(--p2);border:1px solid var(--cizgi);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
 </style>
 </head>
@@ -166,13 +184,24 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
  </div>
  <div id="serit" class="serit gizli"></div>
  <div class="alt-cubuk">
-  <button id="beni-ortala"><span>◎</span>Ben</button>
   <button id="kisiler-ac"><span>👥</span>Kişiler</button>
+  <button id="sohbet-ac"><span>💬</span>Sohbet<b class="rozet-sayi gizli" id="okunmamis"></b></button>
   <button id="bulusma-dugme"><span>📍</span>Buluşalım</button>
   <button id="gizle-dugme"><span>🙈</span>Gizle</button>
   <button id="acil-dugme"><i></i><span>🚨</span>Acil</button>
  </div>
+ <button id="beni-ortala" title="Beni ortala">◎</button>
  <div id="sayfa" class="sayfa gizli"></div>
+ <section id="sohbet" class="gizli">
+  <header><b>💬 Grup sohbeti</b><button class="dugme" id="sohbet-kapat" style="margin:0">Harita</button></header>
+  <div id="mesajlar"></div>
+  <div class="hazir" id="hazir"></div>
+  <div class="yaz">
+   <button id="mesaj-konum" title="Konumumu ekle">📍</button>
+   <input id="mesaj-metin" type="text" maxlength="300" placeholder="Mesaj yaz…" enterkeyhint="send" autocomplete="off">
+   <button class="gonder" id="mesaj-gonder">Gönder</button>
+  </div>
+ </section>
 </section>
 
 <!-- 4. Yönetim -->
