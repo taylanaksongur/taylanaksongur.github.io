@@ -455,7 +455,7 @@ function mesajlariCiz() {
   const k = $('#mesajlar'), altta = k.scrollHeight - k.scrollTop - k.clientHeight < 80;
   k.innerHTML = mesajlar.length ? mesajlar.map((x) => {
     const benim = kimlik && x.kimden === kimlik.id;
-    return `<div class="mesaj${benim ? ' benim' : ''}">${benim ? '' : `<div class="kim" style="color:${x.renk}">${esc(x.ad)}</div>`}<div>${esc(x.metin)}</div>${x.lat != null ? `<span class="konum" data-lat="${x.lat}" data-lon="${x.lon}">📍 Haritada gör</span>` : ''}<div class="zaman">${saat(x.zaman)}</div></div>`;
+    return `<div class="mesaj${benim ? ' benim' : ''}">${benim ? '' : `<div class="kim" style="color:${x.renk}">${esc(x.ad)}</div>`}${x.ses ? `<button class="ses-cal" data-ses="${x.id}">▶︎ 🎤 ${x.ses.sure} sn</button>` : `<div>${esc(x.metin)}</div>`}${x.lat != null ? `<span class="konum" data-lat="${x.lat}" data-lon="${x.lon}">📍 Haritada gör</span>` : ''}<div class="zaman">${saat(x.zaman)}</div></div>`;
   }).join('') : '<p class="alt" style="text-align:center;margin-top:30vh">Henüz mesaj yok. İlk mesajı sen yaz 👋</p>';
   k.querySelectorAll('.konum').forEach((el) => el.onclick = () => {
     sohbetKapat(); harita.flyTo({ center: [+el.dataset.lon, +el.dataset.lat], zoom: Math.max(harita.getZoom(), 16) });
@@ -464,6 +464,7 @@ function mesajlariCiz() {
     sohbetIsaret = new maplibregl.Marker({ element: d, anchor: 'bottom' }).setLngLat([+el.dataset.lon, +el.dataset.lat]).addTo(harita);
     setTimeout(() => { if (sohbetIsaret) { sohbetIsaret.remove(); sohbetIsaret = null; } }, 60000);
   });
+  k.querySelectorAll('[data-ses]').forEach((b) => b.onclick = () => sesCal(b));
   if (altta || !k.dataset.ilk) { k.scrollTop = k.scrollHeight; k.dataset.ilk = '1'; }
 }
 let sohbetIsaret = null;
@@ -496,6 +497,72 @@ async function mesajGonder(metin) {
     $('#mesaj-metin').value = ''; mesajKonum = false; $('#mesaj-konum').classList.remove('etkin');
   } catch (e) { bildir(e.ag ? 'İnternet yok, gönderilemedi' : e.message, 3500); }
 }
+// ---- bas-konuş (sesli mesaj) ----
+const sesler = new Map(); let calan = null;
+async function sesCal(b) {
+  const id = b.dataset.ses;
+  try {
+    if (calan) { calan.pause(); if (calan.dataset.id === id) { calan = null; b.textContent = b.textContent.replace('⏸', '▶︎'); return; } }
+    let u = sesler.get(id);
+    if (!u) {
+      b.textContent = '… yükleniyor';
+      const c = await fetch(SUNUCU + '/ses/' + id, { headers: { 'X-Kayak': kimlik.id + ':' + kimlik.anahtar } });
+      if (!c.ok) throw new Error('Ses bulunamadı');
+      u = URL.createObjectURL(await c.blob()); sesler.set(id, u);
+    }
+    const x = mesajlar.find((m) => m.id === id), etiket = '🎤 ' + ((x && x.ses.sure) || '') + ' sn';
+    const a = new Audio(u); a.dataset.id = id; calan = a;
+    b.textContent = '⏸ ' + etiket;
+    a.onended = a.onpause = () => { b.textContent = '▶︎ ' + etiket; if (calan === a) calan = null; };
+    await a.play();
+  } catch (e) { bildir('Çalınamadı: ' + e.message, 3500); b.textContent = '▶︎ 🎤'; }
+}
+(() => {
+  const d = $('#mesaj-ses');
+  let kayitci = null, akis = null, parcalar = [], t0 = 0, basili = false, zaman = null, iptal = false;
+  const TURLER = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'];
+  const tur = () => (window.MediaRecorder && TURLER.find((t) => MediaRecorder.isTypeSupported(t))) || '';
+  const gosterge = (acik) => { $('#kayit-gosterge').classList.toggle('gizli', !acik); d.classList.toggle('kayit', acik); };
+  const bitir = () => { clearInterval(zaman); gosterge(false); if (akis) akis.getTracks().forEach((t) => t.stop()); akis = null; };
+  async function basla(e) {
+    e.preventDefault(); basili = true; iptal = false;
+    try { d.setPointerCapture(e.pointerId); } catch { }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { bildir('Bu telefonda ses kaydı desteklenmiyor', 4000); return; }
+    try { akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch { bildir('Mikrofon izni gerekli', 4000); return; }
+    if (!basili) { bitir(); bildir('İzin verildi. Şimdi 🎤\'e basılı tutup konuş.', 3500); return; } // ilk izin sorusunda parmak kalkmış olabilir
+    parcalar = []; const tt = tur();
+    kayitci = new MediaRecorder(akis, Object.assign({ audioBitsPerSecond: 32000 }, tt ? { mimeType: tt } : {}));
+    kayitci.ondataavailable = (ev) => { if (ev.data && ev.data.size) parcalar.push(ev.data); };
+    kayitci.onstop = gonder;
+    kayitci.start(); t0 = Date.now(); gosterge(true); if (navigator.vibrate) navigator.vibrate(40);
+    zaman = setInterval(() => {
+      const sn = Math.floor((Date.now() - t0) / 1000); $('#kayit-sure').textContent = '0:' + String(sn).padStart(2, '0');
+      if (Date.now() - t0 >= 15000) birak();
+    }, 200);
+  }
+  function birak() {
+    basili = false;
+    if (kayitci && kayitci.state === 'recording') { if (Date.now() - t0 < 700) iptal = true; kayitci.stop(); }
+  }
+  async function gonder() {
+    const sure = Date.now() - t0, mime = (kayitci && kayitci.mimeType) || 'audio/mp4'; kayitci = null; bitir();
+    if (iptal) { bildir('Çok kısa, gönderilmedi. Basılı tutup konuş.'); return; }
+    const blob = new Blob(parcalar, { type: mime.split(';')[0] });
+    try {
+      const c = await fetch(SUNUCU + '/ses?sure=' + sure, { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Kayak': kimlik.id + ':' + kimlik.anahtar }, body: blob });
+      const v = await c.json().catch(() => ({}));
+      if (!c.ok) throw new Error(v.hata || 'Hata ' + c.status);
+      sesler.set(v.id, URL.createObjectURL(blob));
+      mesajlariBirlestir([v]); okundu(); mesajlariCiz(); $('#mesajlar').scrollTop = $('#mesajlar').scrollHeight;
+    } catch (e) { bildir('Ses gönderilemedi: ' + e.message, 4000); }
+  }
+  d.addEventListener('pointerdown', basla);
+  ['pointerup', 'pointercancel'].forEach((ev) => d.addEventListener(ev, birak));
+  window.addEventListener('pointerup', () => { if (basili) birak(); });
+  d.addEventListener('contextmenu', (e) => e.preventDefault());
+})();
+
 $('#sohbet-ac').onclick = sohbetAc;
 $('#sohbet-kapat').onclick = sohbetKapat;
 $('#mesaj-gonder').onclick = () => mesajGonder($('#mesaj-metin').value);

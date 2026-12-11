@@ -109,6 +109,11 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 .yaz input{flex:1;min-height:46px;border-radius:23px;border:1px solid var(--cizgi);background:var(--p1);padding:0 16px;font-size:16px}
 .yaz button{min-width:46px;min-height:46px;border-radius:23px;border:1px solid var(--cizgi);background:var(--p2);font-size:18px}
 .yaz button.etkin{border-color:var(--sari);color:var(--sari)}
+.yaz button.mik{font-size:20px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.yaz button.mik.kayit{background:var(--tehlike);border-color:var(--tehlike)}
+#kayit-gosterge{white-space:nowrap;position:absolute;left:50%;bottom:calc(var(--alt) + 140px);transform:translateX(-50%);background:#5a1326;border:1px solid var(--tehlike);border-radius:20px;padding:10px 18px;font-weight:700;z-index:13;display:flex;gap:10px;align-items:center}
+#kayit-gosterge i{width:10px;height:10px;border-radius:50%;background:var(--tehlike);animation:nabiz 1s infinite}
+.ses-cal{display:inline-flex;align-items:center;gap:8px;min-height:38px;border-radius:19px;border:1px solid var(--cizgi);background:rgba(0,0,0,.2);padding:0 14px;font-weight:600;margin-top:4px}
 .yaz button.gonder{background:var(--vurgu);border-color:var(--vurgu);color:#fff;font-weight:700;padding:0 16px;font-size:15px}
 #bildirim-kutu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--alt) + 92px);z-index:20;background:var(--p2);border:1px solid var(--cizgi);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
 </style>
@@ -199,8 +204,10 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
   <div class="yaz">
    <button id="mesaj-konum" title="Konumumu ekle">📍</button>
    <input id="mesaj-metin" type="text" maxlength="300" placeholder="Mesaj yaz…" enterkeyhint="send" autocomplete="off">
+   <button class="mik" id="mesaj-ses" title="Basılı tut, konuş">🎤</button>
    <button class="gonder" id="mesaj-gonder">Gönder</button>
   </div>
+  <div id="kayit-gosterge" class="gizli"><i></i><span id="kayit-sure">0:00</span> · bırakınca gider</div>
  </section>
 </section>
 
