@@ -205,6 +205,14 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
    <button class="dugme tehlike" id="y-bitir">Takibi şimdi bitir</button>
    <button class="dugme" id="y-baslat">Takibi aç</button>
   </div>
+  <h2>Çocuk AirTag</h2>
+  <div class="kart">
+   <p class="alt">Bul → AirTag → <b style="display:inline">Öğe Konumunu Paylaş</b> ile aldığın linki yapıştır. Onaylı herkes Kişiler listesinde görür; dokununca konum Apple'ın sayfasında açılır (Apple hesabıyla giriş isteyebilir). Linkin süresi dolarsa yenisini yapıştır.</p>
+   <div id="y-airtag"></div>
+   <label class="etiket">Ad</label><input type="text" id="y-at-ad" maxlength="24" placeholder="Örn. Kuzey (AirTag)">
+   <label class="etiket">Paylaşım linki</label><input type="text" id="y-at-link" placeholder="https://find.apple.com/item?i=…#k:…" autocomplete="off" autocapitalize="off" spellcheck="false">
+   <button class="dugme ana" id="y-at-ekle">Ekle</button>
+  </div>
   <h2>Bildirim</h2>
   <div class="kart"><p class="alt">Yeni katılım ve acil durumlar bu cihaza bildirim olarak gelsin. iPhone'da sayfa ana ekrana eklenmiş olmalı.</p><button class="dugme ana" id="y-bildirim">🔔 Yönetici bildirimlerini aç</button></div>
   <h2>Tatil bitti</h2>
