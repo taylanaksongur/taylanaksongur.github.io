@@ -94,9 +94,8 @@ function otLinki() {
   // iOS OwnTracks yapılandırmayı doğrularken tanımadığı anahtarı reddedebilir: yalnız iki uygulamanın da bildiği anahtarlar.
   const cfg = {
     _type: 'configuration', mode: 3, url: SUNUCU + '/ot', auth: true, username: kimlik.id, password: kimlik.anahtar,
-    deviceId: 'telefon', tid: (benBilgi && benBilgi.tid) || 'KY', cmd: true, ...a,
+    deviceId: 'telefon', tid: (benBilgi && benBilgi.tid) || 'KY', cmd: true, remoteConfiguration: true, ...a,
   };
-  if (!IOS) cfg.remoteConfiguration = true;
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
   return 'owntracks:///config?inline=' + encodeURIComponent(b64);
 }
@@ -130,7 +129,7 @@ function kurulumCiz() {
   if (onayli) {
     $('#elle-url').textContent = SUNUCU + '/ot'; $('#elle-kul').textContent = kimlik.id; $('#elle-sif').textContent = kimlik.anahtar;
   }
-  $('#bagla-not').textContent = onayli ? (IOS ? 'Önce OwnTracks → Ayarlar\'da “URI ve dosya ile yapılandırmaya izin ver” (Allow configuration by URI…) seçeneğini aç. Sonra bu düğmeye dokun ve çıkan “Yapılandırma değişiklikleri” uyarısını onayla. Olmazsa aşağıdaki elle kurulumu kullan.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
+  $('#bagla-not').textContent = onayli ? (IOS ? 'Önce OwnTracks\'te bir kez: sol üst (i) → Ayarlar → en alta kaydır → Remote Control → “Allow external configuration” anahtarını aç. Sonra bu düğmeye dokun ve çıkan “Configuration changes” uyarısını onayla.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
   const bildirimVar = typeof Notification !== 'undefined' && Notification.permission === 'granted';
   $('#adim-ekle').classList.toggle('tamam', KURULU && bildirimVar);
   $('#ana-ekrana-ekle').classList.toggle('gizli', KURULU);
