@@ -17,10 +17,10 @@
 :root{--zemin:#0f1430;--p1:#181f45;--p2:#20295a;--cizgi:#2c3670;--vurgu:#4a63ff;--sari:#ffbf5e;--iyi:#36d39a;--mavi:#4fc3ff;--tehlike:#ff6b81;--yazi:#e8ecff;--soluk:#9aa3d6;
  --ust:env(safe-area-inset-top,0px);--alt:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--zemin);color:var(--yazi);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;position:relative;overflow:hidden;background:var(--zemin);color:var(--yazi);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
 button,input{font:inherit;color:inherit}
 .gizli{display:none!important}
-.ekran{position:fixed;inset:0;overflow:auto;padding:calc(var(--ust) + 18px) 18px calc(var(--alt) + 24px)}
+.ekran{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--ust) + 18px) 18px calc(var(--alt) + 24px)}
 .kutu{max-width:460px;margin:0 auto}
 h1{font-size:26px;margin:8px 0 4px;letter-spacing:.3px}
 h2{font-size:18px;margin:22px 0 10px}
@@ -42,7 +42,7 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local]{
 @keyframes don{to{transform:rotate(360deg)}}
 
 /* harita */
-#harita-ekran{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh}
+#harita-ekran{position:absolute;inset:0}
 #harita{position:absolute;inset:0;background:#141a3a}
 .ust-cubuk{position:absolute;left:0;right:0;top:0;padding:calc(var(--ust) + 8px) 10px 8px;display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5}
 .ust-cubuk>*{pointer-events:auto}
