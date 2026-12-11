@@ -198,12 +198,15 @@ async function haritaKur() {
     sources: {
       pist: { type: 'geojson', data: taban + 'pistler.geojson' },
       iz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      // Sarıkamış dışı (ör. İstanbul'daki deneme): internetten koyu dünya haritası. Sarıkamış offline vektör haritası üstte.
+      genel: { type: 'raster', tiles: ['a', 'b', 'c', 'd'].map((h) => `https://${h}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png`), tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap © CARTO' },
     },
-    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }],
+    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel' }],
   };
   if (kaynak) {
     stil.sources.protomaps = { type: 'vector', url: kaynak, attribution: '© OpenStreetMap · Protomaps' };
-    stil.layers = basemaps.layers('protomaps', basemaps.namedFlavor('dark'), { lang: 'tr' });
+    // Protomaps'in kendi düz arka planı dünya haritasını örtmesin.
+    stil.layers.push(...basemaps.layers('protomaps', basemaps.namedFlavor('dark'), { lang: 'tr' }).filter((l) => l.type !== 'background'));
   }
   const zorluk = ['match', ['get', 'piste:difficulty'], 'novice', '#36d39a', 'easy', '#4fc3ff', 'intermediate', '#ff6b81', 'advanced', '#e8ecff', 'expert', '#ffbf5e', 'freeride', '#ffbf5e', '#4fc3ff'];
   stil.layers.push(
@@ -214,7 +217,7 @@ async function haritaKur() {
     { id: 'iz', type: 'line', source: 'iz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
     { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
   );
-  harita = new maplibregl.Map({ container: 'harita', style: stil, bounds: [[42.536, 40.2887], [42.6182, 40.3257]], fitBoundsOptions: { padding: { top: 90, bottom: 110, left: 20, right: 20 } }, maxBounds: SINIR, minZoom: 11, maxZoom: 18, attributionControl: { compact: true }, pitchWithRotate: false });
+  harita = new maplibregl.Map({ container: 'harita', style: stil, bounds: [[42.536, 40.2887], [42.6182, 40.3257]], fitBoundsOptions: { padding: { top: 90, bottom: 110, left: 20, right: 20 } }, minZoom: 4, maxZoom: 18, attributionControl: { compact: true }, pitchWithRotate: false });
   harita.touchZoomRotate.disableRotation();
   harita.on('load', () => { haritaHazir = true; ciz(); });
   harita.on('click', (e) => {
@@ -234,7 +237,7 @@ async function haritaAc() {
 
 async function yenile() {
   if (document.hidden || !kimlik || $('#harita-ekran').classList.contains('gizli')) return;
-  try { veri = await api('/harita'); ciz(); }
+  try { veri = await api('/harita'); ciz(); ilkGorunum(); }
   catch (e) {
     if (e.durum === 401) { await benYenile(); return; }
     if (e.durum === 403) { location.hash = '#kurulum'; return; }
@@ -242,6 +245,19 @@ async function yenile() {
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { yenile(); webKonumBaslat(); } else webKonumDurdur(); });
+
+let ilkGorunumYapildi = false;
+function ilkGorunum() {
+  if (ilkGorunumYapildi || !harita || !veri) return;
+  const ic = (p) => p.lon >= SINIR[0][0] && p.lon <= SINIR[1][0] && p.lat >= SINIR[0][1] && p.lat <= SINIR[1][1];
+  const noktalar = veri.kisiler.filter((k) => k.son && Date.now() - k.son.tst < 6 * 3600000).map((k) => k.son);
+  if (benimKonum) noktalar.push(benimKonum);
+  if (!noktalar.length) return; // konum gelince tekrar denenir
+  ilkGorunumYapildi = true;
+  if (noktalar.every(ic)) return; // herkes Sarıkamış'ta: pist görünümü kalır
+  const b = new maplibregl.LngLatBounds(); noktalar.forEach((p) => b.extend([p.lon, p.lat]));
+  harita.fitBounds(b, { padding: { top: 110, bottom: 120, left: 50, right: 50 }, maxZoom: 15, duration: 0 });
+}
 
 function isaretEl(k) {
   const el = document.createElement('div');
@@ -429,6 +445,7 @@ function webKonumBaslat() {
   if (izleyici != null || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
   izleyici = navigator.geolocation.watchPosition((p) => {
     benimKonum = { lat: p.coords.latitude, lon: p.coords.longitude };
+    ilkGorunum();
     if (Date.now() - sonWebGonderim > 30000 && p.coords.accuracy < 150) {
       sonWebGonderim = Date.now();
       api('/konum', { method: 'POST', govde: { lat: benimKonum.lat, lon: benimKonum.lon, acc: p.coords.accuracy } }).catch(() => { });
@@ -463,14 +480,14 @@ async function yonetimYenile(formuDoldur) {
   catch (e) { $('#y-hata').textContent = e.message; return; }
   const a = yVeri.ayar;
   const modAd = { 2: 'hareket (sık)', 1: 'seyrek', '-1': 'sessiz' }[yVeri.mod];
-  $('#y-durum').textContent = `Bugün ${yVeri.istekBugun.toLocaleString('tr')} istek (sigorta ${yVeri.sigorta.toLocaleString('tr')}). Telefonlar şu an: ${modAd}.`;
+  $('#y-durum').textContent = `Bugün ${yVeri.istekBugun.toLocaleString('tr')} istek (sigorta ${yVeri.sigorta.toLocaleString('tr')}). Telefonlar şu an: ${modAd}. Onaylı isim: ${yVeri.onayliAdlar || 0} (bu adlarla girenler onay beklemez).`;
   const bekleyen = yVeri.kisiler.filter((k) => k.durum === 'bekliyor');
   $('#y-bekleyen').innerHTML = bekleyen.length ? bekleyen.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${once(k.kayit)}</small></div><button class="dugme ana" data-onay="${k.id}">Onayla</button><button class="dugme" data-red="${k.id}">Reddet</button></div>`).join('') : '<span class="alt">Bekleyen yok.</span>';
   const onayli = yVeri.kisiler.filter((k) => k.durum === 'onayli');
   $('#y-grup').innerHTML = onayli.length ? onayli.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${k.son ? once(k.son.tst) + (k.son.kaynak === 'ot' ? ' · OwnTracks' : ' · sayfa') + (k.son.batt != null ? ' · 🔋%' + k.son.batt : '') : 'konum yok'}${k.gizli ? ' · gizli' : ''}${k.bildirim ? ' · 🔔' : ''}</small></div><button class="dugme" data-sil="${k.id}">Çıkar</button></div>`).join('') : '<span class="alt">Henüz kimse yok.</span>';
   document.querySelectorAll('#yonetim [data-onay]').forEach((b) => b.onclick = () => yIslem('/y/onay', { id: b.dataset.onay }));
   document.querySelectorAll('#yonetim [data-red]').forEach((b) => b.onclick = () => yIslem('/y/sil', { id: b.dataset.red }));
-  document.querySelectorAll('#yonetim [data-sil]').forEach((b) => b.onclick = () => confirm('Gruptan çıkarılsın mı?') && yIslem('/y/sil', { id: b.dataset.sil }));
+  document.querySelectorAll('#yonetim [data-sil]').forEach((b) => b.onclick = () => confirm('Gruptan çıkarılsın mı? Adı da unutulur; tekrar girerse onay gerekir.') && yIslem('/y/sil', { id: b.dataset.sil }));
   $('#y-takip-durum').textContent = a.bitti ? 'Takip KAPALI.' : 'Takip açık.' + (a.bitis ? ' Otomatik bitiş: ' + new Date(a.bitis).toLocaleString('tr') : '');
   if (formuDoldur) {
     $('#y-acilis').value = a.acilis; $('#y-kapanis').value = a.kapanis; $('#y-aralik').value = a.aralik; $('#y-mesafe').value = a.mesafe;
