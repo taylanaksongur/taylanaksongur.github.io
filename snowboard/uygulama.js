@@ -130,7 +130,7 @@ function kurulumCiz() {
   if (onayli) {
     $('#elle-url').textContent = SUNUCU + '/ot'; $('#elle-kul').textContent = kimlik.id; $('#elle-sif').textContent = kimlik.anahtar;
   }
-  $('#bagla-not').textContent = onayli ? (IOS ? 'OwnTracks açılınca çıkan “Yapılandırma değişiklikleri” uyarısını onayla. Açılmazsa aşağıdaki elle kurulumu kullan.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
+  $('#bagla-not').textContent = onayli ? (IOS ? 'Önce OwnTracks → Ayarlar\'da “URI ve dosya ile yapılandırmaya izin ver” (Allow configuration by URI…) seçeneğini aç. Sonra bu düğmeye dokun ve çıkan “Yapılandırma değişiklikleri” uyarısını onayla. Olmazsa aşağıdaki elle kurulumu kullan.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
   const bildirimVar = typeof Notification !== 'undefined' && Notification.permission === 'granted';
   $('#adim-ekle').classList.toggle('tamam', KURULU && bildirimVar);
   $('#ana-ekrana-ekle').classList.toggle('gizli', KURULU);
