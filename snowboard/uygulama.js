@@ -250,7 +250,7 @@ async function yenile() {
   if (document.hidden || !kimlik || $('#harita-ekran').classList.contains('gizli')) return;
   try {
     const v = await api('/harita?ms=' + sonMesajZamani());
-    mesajlariBirlestir(v.mesajlar || []); veri = v; ciz(); ilkGorunum();
+    silinenleriUygula(v.silinen); mesajlariBirlestir(v.mesajlar || []); veri = v; ciz(); ilkGorunum();
   }
   catch (e) {
     if (e.durum === 401) { await benYenile(); return; }
@@ -435,6 +435,12 @@ let mesajlar = (ls.al('kayak-mesajlar') || []).filter((x) => Date.now() - x.zama
 let mesajKonum = false, sohbetZaman = null;
 const HAZIR = ['Liftteyim 🚡', 'Kafeye geçiyoruz ☕', '5 dk 🕔', 'Neredesiniz?', 'Bekliyorum 👋', 'Aşağıdayım ⬇️', 'Tamam 👍'];
 const sonMesajZamani = () => mesajlar.length ? mesajlar[mesajlar.length - 1].zaman : 0;
+function silinenleriUygula(ids) {
+  if (!ids || !ids.length) return;
+  const s = new Set(ids), once_ = mesajlar.length;
+  mesajlar = mesajlar.filter((x) => !s.has(x.id));
+  if (mesajlar.length !== once_) { ls.koy('kayak-mesajlar', mesajlar); if (!$('#sohbet').classList.contains('gizli')) mesajlariCiz(); rozetGuncelle(); }
+}
 function mesajlariBirlestir(yeni) {
   if (!yeni.length) { rozetGuncelle(); return; }
   const var_ = new Set(mesajlar.map((x) => x.id));
@@ -455,7 +461,7 @@ function mesajlariCiz() {
   const k = $('#mesajlar'), altta = k.scrollHeight - k.scrollTop - k.clientHeight < 80;
   k.innerHTML = mesajlar.length ? mesajlar.map((x) => {
     const benim = kimlik && x.kimden === kimlik.id;
-    return `<div class="mesaj${benim ? ' benim' : ''}">${benim ? '' : `<div class="kim" style="color:${x.renk}">${esc(x.ad)}</div>`}${x.ses ? `<button class="ses-cal" data-ses="${x.id}">▶︎ 🎤 ${x.ses.sure} sn</button>` : `<div>${esc(x.metin)}</div>`}${x.lat != null ? `<span class="konum" data-lat="${x.lat}" data-lon="${x.lon}">📍 Haritada gör</span>` : ''}<div class="zaman">${saat(x.zaman)}</div></div>`;
+    return `<div class="mesaj${benim ? ' benim' : ''}" data-mid="${x.id}">${benim ? '' : `<div class="kim" style="color:${x.renk}">${esc(x.ad)}</div>`}${x.ses ? `<button class="ses-cal" data-ses="${x.id}">▶︎ 🎤 ${x.ses.sure} sn</button>` : `<div>${esc(x.metin)}</div>`}${x.lat != null ? `<span class="konum" data-lat="${x.lat}" data-lon="${x.lon}">📍 Haritada gör</span>` : ''}<div class="zaman">${saat(x.zaman)}</div></div>`;
   }).join('') : '<p class="alt" style="text-align:center;margin-top:30vh">Henüz mesaj yok. İlk mesajı sen yaz 👋</p>';
   k.querySelectorAll('.konum').forEach((el) => el.onclick = () => {
     sohbetKapat(); harita.flyTo({ center: [+el.dataset.lon, +el.dataset.lat], zoom: Math.max(harita.getZoom(), 16) });
@@ -464,7 +470,14 @@ function mesajlariCiz() {
     sohbetIsaret = new maplibregl.Marker({ element: d, anchor: 'bottom' }).setLngLat([+el.dataset.lon, +el.dataset.lat]).addTo(harita);
     setTimeout(() => { if (sohbetIsaret) { sohbetIsaret.remove(); sohbetIsaret = null; } }, 60000);
   });
-  k.querySelectorAll('[data-ses]').forEach((b) => b.onclick = () => sesCal(b));
+  k.querySelectorAll('[data-ses]').forEach((b) => b.onclick = (e) => { e.stopPropagation(); sesCal(b); });
+  k.querySelectorAll('[data-mid]').forEach((el) => el.onclick = (e) => {
+    if (e.target.closest('.konum')) return;
+    const x = mesajlar.find((m) => m.id === el.dataset.mid); if (!x) return;
+    const benim = kimlik && x.kimden === kimlik.id, yon = !!aksiBelirtec();
+    if (!benim && !yon) return;
+    mesajSilSor(x, benim);
+  });
   if (altta || !k.dataset.ilk) { k.scrollTop = k.scrollHeight; k.dataset.ilk = '1'; }
 }
 let sohbetIsaret = null;
@@ -477,12 +490,20 @@ function sohbetAc() {
   clearInterval(sohbetZaman);
   sohbetZaman = setInterval(async () => {
     if (document.hidden || $('#sohbet').classList.contains('gizli')) return;
-    try { const v = await api('/harita?ms=' + sonMesajZamani()); veri = v; mesajlariBirlestir(v.mesajlar || []); } catch { }
+    try { const v = await api('/harita?ms=' + sonMesajZamani()); veri = v; silinenleriUygula(v.silinen); mesajlariBirlestir(v.mesajlar || []); } catch { }
   }, 5000);
 }
 function sohbetKapat() {
   $('#sohbet').classList.add('gizli'); clearInterval(sohbetZaman); rozetGuncelle(); ciz();
   if (location.hash === '#sohbet') history.replaceState(null, '', location.pathname);
+}
+async function mesajSilSor(x, benim) {
+  if (!confirm((benim ? 'Mesajın' : x.ad + ' adlı kişinin mesajı') + ' herkesten silinsin mi?')) return;
+  try {
+    if (benim) await api('/mesaj-sil', { method: 'POST', govde: { id: x.id } });
+    else await api('/y/mesaj-sil', { method: 'POST', govde: { id: x.id }, yonetici: true });
+    silinenleriUygula([x.id]); bildir('Silindi');
+  } catch (e) { bildir(e.message, 3500); }
 }
 async function mesajGonder(metin) {
   metin = String(metin || '').trim(); if (!metin) return;
