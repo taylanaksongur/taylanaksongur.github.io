@@ -199,9 +199,9 @@ async function haritaKur() {
       pist: { type: 'geojson', data: taban + 'pistler.geojson' },
       iz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       // Sarıkamış dışı (ör. İstanbul'daki deneme): internetten koyu dünya haritası. Sarıkamış offline vektör haritası üstte.
-      genel: { type: 'raster', tiles: ['a', 'b', 'c', 'd'].map((h) => `https://${h}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png`), tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap © CARTO' },
+      genel: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
     },
-    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel' }],
+    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel', paint: { 'raster-brightness-max': 0.55, 'raster-saturation': -0.55, 'raster-contrast': 0.1, 'raster-hue-rotate': 200 } }],
   };
   if (kaynak) {
     stil.sources.protomaps = { type: 'vector', url: kaynak, attribution: '© OpenStreetMap · Protomaps' };
