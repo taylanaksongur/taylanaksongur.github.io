@@ -383,7 +383,6 @@ $('#kisiler-ac').onclick = () => {
   if (!veri) return;
   const sirali = [...veri.kisiler].sort((a, b) => (b.son ? b.son.tst : 0) - (a.son ? a.son.tst : 0));
   sayfaAc(`<div style="display:flex;align-items:center"><b style="flex:1">Kişiler (${veri.kisiler.length})</b><button class="dugme" data-tum>${tumIzler ? 'İzleri gizle' : 'Herkesin izi'}</button></div>` +
-    (veri.airtagler || []).map((t) => `<a class="satir" href="${esc(t.link)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div class="renk" style="background:#e8ecff">🏷</div><div class="ic"><b>${esc(t.ad)}</b><small>AirTag · konumu Apple'da aç ↗</small></div></a>`).join('') +
     sirali.map((k) => `<div class="satir" data-id="${k.id}" style="cursor:pointer"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.id === veri.ben ? k.ad + ' (sen)' : k.ad)}</b><small>${k.son ? once(k.son.tst) + (benimKonum && k.id !== veri.ben ? ' · ' + mYaz(mesafe(benimKonum, k.son)) : '') : 'henüz konum yok'}</small></div></div>`).join(''));
   $('#sayfa [data-tum]').onclick = () => { tumIzler = !tumIzler; ciz(); $('#kisiler-ac').click(); };
   document.querySelectorAll('#sayfa .satir[data-id]').forEach((el) => el.onclick = () => {
@@ -497,11 +496,6 @@ async function yonetimYenile(formuDoldur) {
   document.querySelectorAll('#yonetim [data-onay]').forEach((b) => b.onclick = () => yIslem('/y/onay', { id: b.dataset.onay }));
   document.querySelectorAll('#yonetim [data-red]').forEach((b) => b.onclick = () => yIslem('/y/sil', { id: b.dataset.red }));
   document.querySelectorAll('#yonetim [data-sil]').forEach((b) => b.onclick = () => confirm('Gruptan çıkarılsın mı? Adı da unutulur; tekrar girerse onay gerekir.') && yIslem('/y/sil', { id: b.dataset.sil }));
-  const at = a.airtagler || [];
-  $('#y-airtag').innerHTML = at.length ? at.map((t, i) => `<div class="satir"><div class="renk" style="background:#e8ecff">🏷</div><div class="ic"><b>${esc(t.ad)}</b><small>${once(t.eklendi)} eklendi</small></div><a class="dugme" href="${esc(t.link)}" target="_blank" rel="noopener">Aç</a><button class="dugme" data-at-sil="${i}">Sil</button></div>`).join('') : '<span class="alt">Henüz AirTag yok.</span>';
-  document.querySelectorAll('#yonetim [data-at-sil]').forEach((b) => b.onclick = () => {
-    const yeni = at.filter((_, i) => i !== +b.dataset.atSil); yIslem('/y/ayar', { airtagler: yeni }, 'Silindi');
-  });
   $('#y-takip-durum').textContent = a.bitti ? 'Takip KAPALI.' : 'Takip açık.' + (a.bitis ? ' Otomatik bitiş: ' + new Date(a.bitis).toLocaleString('tr') : '');
   if (formuDoldur) {
     $('#y-acilis').value = a.acilis; $('#y-kapanis').value = a.kapanis; $('#y-aralik').value = a.aralik; $('#y-mesafe').value = a.mesafe;
@@ -516,12 +510,6 @@ $('#y-ayar-kaydet').onclick = () => yIslem('/y/ayar', { acilis: $('#y-acilis').v
 $('#y-bitis-kaydet').onclick = () => { const v = $('#y-bitis').value; yIslem('/y/ayar', { bitis: v ? new Date(v).getTime() : null }, 'Bitiş kaydedildi ✓'); };
 $('#y-bitir').onclick = () => confirm('Takip şimdi bitsin mi? Telefonlar sessiz moda geçer.') && yIslem('/y/ayar', { bitti: true, bitis: null }, 'Takip bitti');
 $('#y-baslat').onclick = () => yIslem('/y/ayar', { bitti: false }, 'Takip açık');
-$('#y-at-ekle').onclick = () => {
-  const ad = $('#y-at-ad').value.trim(), link = $('#y-at-link').value.trim();
-  if (!ad || !/^https:\/\/find\.apple\.com\/item\?i=/.test(link)) { bildir('Ad ve find.apple.com linki gerekli', 4000); return; }
-  const at = ((yVeri && yVeri.ayar.airtagler) || []).filter((t) => t.ad !== ad).concat([{ ad, link }]);
-  yIslem('/y/ayar', { airtagler: at }, 'AirTag eklendi ✓').then(() => { $('#y-at-ad').value = ''; $('#y-at-link').value = ''; });
-};
 $('#y-bildirim').onclick = () => bildirimAc(true);
 $('#y-sifirla').onclick = () => { const v = prompt('Herkes ve tüm veriler silinecek. Onay için SİL yaz:'); if (v === 'SİL') yIslem('/y/sifirla', { onay: 'SİL' }, 'Silindi'); };
 
