@@ -91,11 +91,12 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); kurulumProm
 
 function otLinki() {
   const a = (benBilgi && benBilgi.otAyar) || { monitoring: 2, locatorInterval: 30, locatorDisplacement: 50 };
+  // iOS OwnTracks yapılandırmayı doğrularken tanımadığı anahtarı reddedebilir: yalnız iki uygulamanın da bildiği anahtarlar.
   const cfg = {
     _type: 'configuration', mode: 3, url: SUNUCU + '/ot', auth: true, username: kimlik.id, password: kimlik.anahtar,
-    deviceId: 'telefon', tid: (benBilgi && benBilgi.tid) || 'KY', cmd: true, remoteConfiguration: true, pubExtendedData: true,
-    ignoreInaccurateLocations: 150, ...a,
+    deviceId: 'telefon', tid: (benBilgi && benBilgi.tid) || 'KY', cmd: true, ...a,
   };
+  if (!IOS) cfg.remoteConfiguration = true;
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
   return 'owntracks:///config?inline=' + encodeURIComponent(b64);
 }
@@ -125,7 +126,11 @@ function kurulumCiz() {
   if (onayli) bagla.href = otLinki();
   const baglandi = !!ls.al('kayak-baglandi');
   $('#adim-bagla').classList.toggle('tamam', baglandi);
-  $('#bagla-not').textContent = onayli ? (IOS ? 'Açılmazsa önce OwnTracks\'i bir kez açıp kapat, sonra tekrar dokun.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
+  $('#elle').classList.toggle('gizli', !onayli);
+  if (onayli) {
+    $('#elle-url').textContent = SUNUCU + '/ot'; $('#elle-kul').textContent = kimlik.id; $('#elle-sif').textContent = kimlik.anahtar;
+  }
+  $('#bagla-not').textContent = onayli ? (IOS ? 'OwnTracks açılınca çıkan “Yapılandırma değişiklikleri” uyarısını onayla. Açılmazsa aşağıdaki elle kurulumu kullan.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
   const bildirimVar = typeof Notification !== 'undefined' && Notification.permission === 'granted';
   $('#adim-ekle').classList.toggle('tamam', KURULU && bildirimVar);
   $('#ana-ekrana-ekle').classList.toggle('gizli', KURULU);
@@ -147,6 +152,10 @@ async function kurulumAc() {
     await benYenile(); if (kimlik) kurulumCiz();
   }, 8000);
 }
+document.querySelectorAll('[data-kopyala]').forEach((b) => b.onclick = async () => {
+  const m = $('#' + b.dataset.kopyala).textContent;
+  try { await navigator.clipboard.writeText(m); bildir('Kopyalandı ✓'); } catch { bildir(m, 6000); }
+});
 $('#indirdim').onclick = () => { ls.koy('kayak-indirdim', true); kurulumCiz(); };
 $('#ot-bagla').addEventListener('click', () => { ls.koy('kayak-baglandi', true); setTimeout(kurulumCiz, 800); });
 $('#ana-ekrana-ekle').onclick = async () => {
