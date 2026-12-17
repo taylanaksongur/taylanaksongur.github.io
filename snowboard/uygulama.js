@@ -670,7 +670,7 @@ let yZaman = null, yVeri = null;
 async function yonetimAc() {
   $('#y-haritaya').onclick = (e) => { e.preventDefault(); location.hash = ''; };
   if (!aksiBelirtec()) { $('#y-hata').innerHTML = 'Önce <a href="/Aksi/" style="color:var(--mavi)">Aksi</a>\'de yönetici olarak giriş yap.'; return; }
-  await yonetimYenile(true);
+  await yonetimYenile(true); udidYenile();
   clearInterval(yZaman); yZaman = setInterval(() => { if (!document.hidden && location.hash === '#yonetim') yonetimYenile(false); }, 20000);
 }
 async function yonetimYenile(formuDoldur) {
@@ -692,6 +692,25 @@ async function yonetimYenile(formuDoldur) {
     if (a.bitis) { const d = new Date(a.bitis - new Date().getTimezoneOffset() * 60000); $('#y-bitis').value = d.toISOString().slice(0, 16); }
   }
 }
+let udidler = [];
+async function udidYenile() {
+  try { udidler = (await api('/y/udid', { yonetici: true })).udidler || []; } catch { return; }
+  $('#y-udid').innerHTML = udidler.length ? udidler.map((u) => `<div class="satir"><div class="renk" style="background:#e8ecff">📱</div><div class="ic"><b>${esc(u.ad || u.cihazAdi || '?')}</b><small>${esc(u.model)} · iOS ${esc(u.surum)} · ${once(u.zaman)}<br><code style="font-size:11px">${esc(u.udid)}</code></small></div><button class="dugme" data-udid-sil="${esc(u.udid)}">Sil</button></div>`).join('') : '<span class="alt">Henüz kayıtlı iPhone yok.</span>';
+  document.querySelectorAll('#yonetim [data-udid-sil]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Listeden silinsin mi? (Apple hesabındaki kaydı silmez)')) return;
+    try { await api('/y/udid-sil', { method: 'POST', govde: { udid: b.dataset.udidSil }, yonetici: true }); udidYenile(); } catch (e) { bildir(e.message); }
+  });
+}
+$('#y-udid-link').onclick = async () => {
+  const l = location.origin + '/Aksi/kayak-yukle/udid.html';
+  try { await navigator.clipboard.writeText(l); bildir('Kopyalandı: ' + l, 3500); } catch { prompt('Link:', l); }
+};
+$('#y-udid-txt').onclick = () => {
+  if (!udidler.length) { bildir('Liste boş'); return; }
+  const temiz = (t) => String(t || '').replace(/[\t\r\n]/g, ' ').slice(0, 50);
+  const txt = 'Device ID\tDevice Name\tDevice Platform\n' + udidler.map((u) => `${u.udid}\t${temiz(u.ad || u.cihazAdi || u.udid.slice(-6))} ${temiz(u.model)}\tios`).join('\n') + '\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'kayak-cihazlar.txt'; a.click();
+};
 async function yIslem(yol, govde, mesaj) {
   try { await api(yol, { method: 'POST', govde, yonetici: true }); if (mesaj) bildir(mesaj); await yonetimYenile(false); }
   catch (e) { bildir(e.message, 4000); }
