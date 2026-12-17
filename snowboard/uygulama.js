@@ -124,6 +124,7 @@ function kurulumCiz() {
   $('#k-ad').textContent = kimlik.ad;
   $('#ot-ios').classList.toggle('gizli', ANDROID);
   $('#ot-android').classList.toggle('gizli', IOS);
+  $('#ios-uygulama').classList.toggle('gizli', !IOS);
   const indirdi = !!ls.al('kayak-indirdim');
   $('#adim-indir').classList.toggle('tamam', indirdi);
   const onayli = benBilgi && benBilgi.durum === 'onayli';
