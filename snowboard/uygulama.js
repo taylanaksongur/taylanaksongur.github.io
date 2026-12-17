@@ -718,10 +718,21 @@ async function udidYenile() {
     try { await api('/y/udid-sil', { method: 'POST', govde: { udid: b.dataset.udidSil }, yonetici: true }); udidYenile(); } catch (e) { bildir(e.message); }
   });
 }
-$('#y-udid-link').onclick = async () => {
-  const l = location.origin + '/Aksi/kayak-yukle/udid.html';
-  try { await navigator.clipboard.writeText(l); bildir('Kopyalandı: ' + l, 3500); } catch { prompt('Link:', l); }
+// Paylaşım linkleri (WhatsApp vb. için telefonun paylaş menüsü)
+const PAYLAS = {
+  katil: { url: location.origin + '/snowboard/', metin: '🏂 Sarıkamış grubu: birbirimizi haritada görmek için linke gir, adını yaz. iPhone\'da Safari ile aç.' },
+  udid: { url: location.origin + '/Aksi/kayak-yukle/udid.html', metin: '📱 iPhone kullananlar: Kayak uygulaması için telefonunu kaydet (1 dk). Safari ile aç → adını yaz → Cihazımı kaydet → Ayarlar → Profil İndirildi → Yükle.' },
+  yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Kayak uygulaması hazır. iPhone\'da Safari ile aç → Yükle. (Önce cihaz kaydı yapanlar kurabilir.)' },
 };
+document.querySelectorAll('[data-paylas]').forEach((b) => b.onclick = async () => {
+  const p = PAYLAS[b.dataset.paylas];
+  if (navigator.share) { try { await navigator.share({ text: p.metin, url: p.url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(p.metin + '\n' + p.url); bildir('Kopyalandı, gruba yapıştır', 3000); } catch { prompt('Link:', p.url); }
+});
+document.querySelectorAll('[data-kopyala-link]').forEach((b) => b.onclick = async () => {
+  const p = PAYLAS[b.dataset.kopyalaLink];
+  try { await navigator.clipboard.writeText(p.url); bildir('Kopyalandı: ' + p.url, 3000); } catch { prompt('Link:', p.url); }
+});
 $('#y-udid-txt').onclick = () => {
   if (!udidler.length) { bildir('Liste boş'); return; }
   // Apple'ın .deviceids (plist) biçimi; ad yalnız harf/rakam/boşluk (Türkçe harfler sadeleştirilir).
