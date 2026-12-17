@@ -713,7 +713,7 @@ $('#y-udid-txt').onclick = () => {
   const xe = (t) => String(t).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
   const satirlar = udidler.map((u) => `<dict><key>deviceIdentifier</key><string>${xe(u.udid)}</string><key>deviceName</key><string>${xe(sade(u.ad || u.cihazAdi) || 'iPhone ' + u.udid.slice(-6))}</string><key>devicePlatform</key><string>ios</string></dict>`).join('');
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Device UDIDs</key><array>' + satirlar + '</array></dict></plist>\n';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' })); a.download = 'kayak-cihazlar.deviceids'; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/octet-stream' })); a.download = 'kayak-cihazlar.deviceids'; a.click();
 };
 async function yIslem(yol, govde, mesaj) {
   try { await api(yol, { method: 'POST', govde, yonetici: true }); if (mesaj) bildir(mesaj); await yonetimYenile(false); }
