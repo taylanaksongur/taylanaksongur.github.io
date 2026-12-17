@@ -24,7 +24,12 @@ const ls = {
 };
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/.test(navigator.userAgent);
-const KURULU = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Kayak iOS uygulaması içinde mi? (uygulama konumu arka planda kendisi gönderir; OwnTracks gerekmez)
+const UYGULAMA = !!(window.KAYAK_UYGULAMA && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kayak);
+const yerel = (m) => { try { window.webkit.messageHandlers.kayak.postMessage(m); } catch { } };
+let uygulamaDurum = null;
+window.kayakUygulamaDurum = (d) => { uygulamaDurum = d; if (!$('#kurulum').classList.contains('gizli')) kurulumCiz(); };
+const KURULU = UYGULAMA || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 let kimlik = ls.al('kayak-kimlik');      // {id, anahtar, ad}
 let benBilgi = null;                     // /ben cevabı
@@ -102,7 +107,7 @@ function otLinki() {
 }
 
 async function benYenile() {
-  try { benBilgi = await api('/ben'); return benBilgi; }
+  try { benBilgi = await api('/ben'); uygulamayaKimlik(); return benBilgi; }
   catch (e) {
     if (e.durum === 401) { // kayıt silinmiş / reddedilmiş
       ls.sil('kayak-kimlik'); ls.sil('kayak-kurulum-tamam'); kimlik = null; benBilgi = null;
@@ -112,6 +117,9 @@ async function benYenile() {
   }
 }
 
+function uygulamayaKimlik() {
+  if (UYGULAMA && kimlik && benBilgi && benBilgi.durum === 'onayli') yerel({ tur: 'kimlik', id: kimlik.id, anahtar: kimlik.anahtar, sunucu: SUNUCU });
+}
 function kurulumCiz() {
   $('#k-ad').textContent = kimlik.ad;
   $('#ot-ios').classList.toggle('gizli', ANDROID);
@@ -139,6 +147,18 @@ function kurulumCiz() {
       : 'Düğmeye dokun ya da tarayıcı menüsünden “Ana ekrana ekle”.';
   $('#bildirim-ac').classList.toggle('gizli', IOS && !KURULU);
   $('#haritaya-gec').disabled = !onayli;
+  if (UYGULAMA) {
+    ['#adim-indir', '#adim-bagla', '#adim-ekle'].forEach((s) => $(s).classList.add('gizli'));
+    const iz = $('#adim-izin'); iz.classList.remove('gizli');
+    const d = uygulamaDurum || {}, her = d.konumIzni === 'her-zaman';
+    iz.classList.toggle('tamam', her && d.bildirim);
+    $('#izin-metin').innerHTML = !onayli ? 'Onaydan sonra sorulur.'
+      : her ? 'Konum: Her Zaman ✓' + (d.tamKonum === false ? ' — <b style="display:inline">Tam Konum</b>\'u da aç.' : '') + (d.bildirim ? '<br>Bildirimler açık ✓' : '<br>Buluşma, acil ve sohbet uyarıları için bildirimlere izin ver.')
+        : d.konumIzni === 'sorulmadi' ? 'İzin penceresi gelince “Uygulamayı Kullanırken”, sonra “Her Zaman Kullan”ı seç.'
+          : 'Telefon cebindeyken de görünmen için: Ayarlar → Kayak → Konum → <b style="display:inline">Her Zaman</b> ve Tam Konum açık.';
+    $('#izin-ayarlar').classList.toggle('gizli', !onayli || her);
+    $('#izin-bildirim').classList.toggle('gizli', !onayli || !!d.bildirim);
+  }
 }
 
 async function kurulumAc() {
@@ -156,6 +176,8 @@ document.querySelectorAll('[data-kopyala]').forEach((b) => b.onclick = async () 
   const m = $('#' + b.dataset.kopyala).textContent;
   try { await navigator.clipboard.writeText(m); bildir('Kopyalandı ✓'); } catch { bildir(m, 6000); }
 });
+$('#izin-ayarlar').onclick = () => yerel({ tur: 'ayarlar' });
+$('#izin-bildirim').onclick = () => yerel({ tur: 'bildirimIzni' });
 $('#indirdim').onclick = () => { ls.koy('kayak-indirdim', true); kurulumCiz(); };
 $('#ot-bagla').addEventListener('click', () => { ls.koy('kayak-baglandi', true); setTimeout(kurulumCiz, 800); });
 $('#ana-ekrana-ekle').onclick = async () => {
@@ -167,12 +189,13 @@ $('#haritaya-gec').onclick = () => { ls.koy('kayak-kurulum-tamam', true); locati
 $('#kayit-sil').onclick = (e) => {
   e.preventDefault();
   if (!confirm('Bu cihazdaki kaydın silinsin mi? Yeniden katılman gerekir.')) return;
-  ['kayak-kimlik', 'kayak-kurulum-tamam', 'kayak-baglandi'].forEach(ls.sil); kimlik = null; benBilgi = null; location.hash = ''; yonlendir();
+  ['kayak-kimlik', 'kayak-kurulum-tamam', 'kayak-baglandi'].forEach(ls.sil); yerel({ tur: 'cikis' }); kimlik = null; benBilgi = null; location.hash = ''; yonlendir();
 };
 
 // ---------------- bildirim (Web Push) ----------------
 const b64ToU8 = (s) => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
 async function bildirimAc(yonetici) {
+  if (UYGULAMA && !yonetici) { yerel({ tur: 'bildirimIzni' }); return; }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) { bildir(IOS ? 'Önce ana ekrana ekle, oradan açınca bildirim açılır.' : 'Bu tarayıcı bildirim desteklemiyor.', 5000); return; }
   try {
     const izin = await Notification.requestPermission();
@@ -238,7 +261,7 @@ async function haritaKur() {
 async function haritaAc() {
   if (!harita) await haritaKur();
   else harita.resize();
-  if (!benBilgi) benYenile();
+  if (!benBilgi) benYenile(); else uygulamayaKimlik();
   yenile(); clearInterval(yenileZaman); yenileZaman = setInterval(yenile, 15000);
   webKonumBaslat();
   const m = /#olay=([0-9a-f]+)/.exec(location.hash); if (m) setTimeout(() => olayaGit(m[1]), 1200);
@@ -658,7 +681,7 @@ async function yonetimYenile(formuDoldur) {
   const bekleyen = yVeri.kisiler.filter((k) => k.durum === 'bekliyor');
   $('#y-bekleyen').innerHTML = bekleyen.length ? bekleyen.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${once(k.kayit)}</small></div><button class="dugme ana" data-onay="${k.id}">Onayla</button><button class="dugme" data-red="${k.id}">Reddet</button></div>`).join('') : '<span class="alt">Bekleyen yok.</span>';
   const onayli = yVeri.kisiler.filter((k) => k.durum === 'onayli');
-  $('#y-grup').innerHTML = onayli.length ? onayli.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${k.son ? once(k.son.tst) + (k.son.kaynak === 'ot' ? ' · OwnTracks' : ' · sayfa') + (k.son.batt != null ? ' · 🔋%' + k.son.batt : '') : 'konum yok'}${k.gizli ? ' · gizli' : ''}${k.bildirim ? ' · 🔔' : ''}</small></div><button class="dugme" data-sil="${k.id}">Çıkar</button></div>`).join('') : '<span class="alt">Henüz kimse yok.</span>';
+  $('#y-grup').innerHTML = onayli.length ? onayli.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${k.son ? once(k.son.tst) + (k.son.kaynak === 'ot' ? (k.uygulama ? ' · 📱 Uygulama' : ' · OwnTracks') : ' · sayfa') + (k.son.batt != null ? ' · 🔋%' + k.son.batt : '') : 'konum yok'}${k.gizli ? ' · gizli' : ''}${k.bildirim ? ' · 🔔' : ''}</small></div><button class="dugme" data-sil="${k.id}">Çıkar</button></div>`).join('') : '<span class="alt">Henüz kimse yok.</span>';
   document.querySelectorAll('#yonetim [data-onay]').forEach((b) => b.onclick = () => yIslem('/y/onay', { id: b.dataset.onay }));
   document.querySelectorAll('#yonetim [data-red]').forEach((b) => b.onclick = () => yIslem('/y/sil', { id: b.dataset.red }));
   document.querySelectorAll('#yonetim [data-sil]').forEach((b) => b.onclick = () => confirm('Gruptan çıkarılsın mı? Adı da unutulur; tekrar girerse onay gerekir.') && yIslem('/y/sil', { id: b.dataset.sil }));
@@ -683,7 +706,7 @@ $('#y-sifirla').onclick = () => { const v = prompt('Herkes ve tüm veriler silin
 function ekleBalonu() {
   const b = $('#ekle-balon');
   let kapali = false; try { kapali = sessionStorage.getItem('kayak-balon-kapali') === '1'; } catch { }
-  b.classList.toggle('gizli', !IOS || KURULU || kapali);
+  b.classList.toggle('gizli', !IOS || KURULU || UYGULAMA || kapali);
   b.querySelector('.kapat').onclick = () => { b.classList.add('gizli'); try { sessionStorage.setItem('kayak-balon-kapali', '1'); } catch { } };
 }
 $('#ana-ekrana-ekle').addEventListener('click', () => { if (IOS) { try { sessionStorage.removeItem('kayak-balon-kapali'); } catch { } ekleBalonu(); } });
