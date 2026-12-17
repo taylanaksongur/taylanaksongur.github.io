@@ -313,6 +313,7 @@ function ciz() {
   $('#kac-kisi').textContent = '· ' + aktif + '/' + veri.kisiler.length + ' aktif';
   const ben = veri.kisiler.find((k) => k.id === veri.ben);
   $('#gizle-dugme').classList.toggle('etkin', !!(ben && ben.gizli));
+  if (ben) gizliUygula(!!ben.gizli);
   $('#gizle-dugme').innerHTML = ben && ben.gizli ? '<span>👁</span>Görün' : '<span>🙈</span>Gizle';
   const kalan = new Set();
   for (const k of gorunen) {
@@ -432,7 +433,11 @@ $('#beni-ortala').onclick = () => {
 $('#gizle-dugme').onclick = async () => {
   const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
   const yeni = !(ben && ben.gizli);
-  try { await api('/gizle', { method: 'POST', govde: { gizli: yeni } }); bildir(yeni ? 'Gizlendin: diğerleri seni görmüyor.' : 'Tekrar görünüyorsun.'); yenile(); }
+  try {
+    await api('/gizle', { method: 'POST', govde: { gizli: yeni } });
+    gizliUygula(yeni);
+    bildir(yeni ? 'Gizlendin: GPS kapalı, pil harcanmaz. Kimse seni görmüyor.' : 'Tekrar görünüyorsun, konum açıldı.', 3500); yenile();
+  }
   catch (e) { bildir(e.message); }
 };
 
@@ -638,9 +643,18 @@ async function acilGonder() {
   catch (e) { bildir('Gönderilemedi: ' + e.message, 4000); }
 }
 
+// Gizliyken konum hiç okunmaz: web izleme durur, uygulama GPS'i kapatır.
+let benGizli = null;
+function gizliUygula(g) {
+  if (benGizli === g) return;
+  benGizli = g;
+  if (UYGULAMA) yerel({ tur: 'gizli', gizli: g });
+  if (g) webKonumDurdur(); else webKonumBaslat();
+}
+
 // Sayfa açıkken web konumu (OwnTracks'e yedek)
 function webKonumBaslat() {
-  if (izleyici != null || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
+  if (izleyici != null || benGizli || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
   izleyici = navigator.geolocation.watchPosition((p) => {
     benimKonum = { lat: p.coords.latitude, lon: p.coords.longitude };
     ilkGorunum();
