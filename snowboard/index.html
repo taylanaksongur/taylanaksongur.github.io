@@ -52,12 +52,6 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local]{
 .hap{background:rgba(24,31,69,.92);border:1px solid var(--cizgi);border-radius:14px;min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px;backdrop-filter:blur(6px)}
 .hap.yuvarlak{width:48px;justify-content:center;padding:0;font-size:20px;cursor:pointer}
 .bosluk{flex:1}
-.alt-cubuk{position:absolute;left:0;right:0;bottom:0;padding:8px 10px calc(var(--alt) + 10px);display:flex;gap:8px;z-index:5;justify-content:center}
-.alt-cubuk button{flex:1;max-width:110px;min-height:62px;border-radius:16px;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;cursor:pointer;position:relative;overflow:hidden;backdrop-filter:blur(6px)}
-.alt-cubuk button span{font-size:22px;line-height:1}
-.alt-cubuk button.etkin{border-color:var(--sari);color:var(--sari)}
-#acil-dugme{border-color:var(--tehlike);color:#ffd3db}
-#acil-dugme i{position:absolute;left:0;bottom:0;height:100%;width:0;background:rgba(255,107,129,.45);transition:width .1s linear}
 .serit{position:absolute;left:10px;right:10px;top:calc(var(--ust) + 62px);z-index:6;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)}
 .serit.acil{background:#5a1326;border:1px solid var(--tehlike);animation:nabiz 1.2s ease-in-out infinite}
 .serit.bilgi{background:var(--p2);border:1px solid var(--vurgu)}
@@ -88,15 +82,15 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local]{
 label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 .maplibregl-ctrl-attrib{font-size:10px;background:rgba(15,20,48,.7)!important;color:var(--soluk)}
 .maplibregl-ctrl-attrib a{color:var(--soluk)}
-.maplibregl-ctrl-bottom-right{bottom:calc(var(--alt) + 84px)}
+.maplibregl-ctrl-bottom-right{bottom:calc(var(--alt) + 86px)}
 #ekle-balon{position:fixed;left:12px;right:12px;bottom:calc(var(--alt) + 14px);z-index:30;background:#fff;color:#0f1430;border-radius:18px;padding:14px 44px 14px 16px;font-size:15px;line-height:1.4;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:balon 1.6s ease-in-out infinite}
 #ekle-balon:after{content:"";position:absolute;left:calc(50% - 12px);bottom:-11px;border:12px solid transparent;border-bottom:0;border-top-color:#fff}
 #ekle-balon b{white-space:nowrap}
 #ekle-balon .kapat{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:none;font-size:20px;color:#5a628f}
 #ekle-balon .ok{font-size:22px;display:block;text-align:center;margin-top:4px}
 @keyframes balon{50%{transform:translateY(-5px)}}
-#beni-ortala{position:absolute;right:10px;bottom:calc(var(--alt) + 124px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);font-size:24px;display:grid;place-items:center;cursor:pointer}
-.rozet-sayi{position:absolute;top:6px;right:10px;min-width:20px;height:20px;border-radius:10px;background:var(--tehlike);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+#beni-ortala{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 120px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);font-size:24px;display:grid;place-items:center;cursor:pointer}
+.rozet-sayi{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;background:var(--tehlike);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 #sohbet{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
 #sohbet header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--cizgi)}
 #sohbet header b{flex:1;font-size:18px}
@@ -118,6 +112,14 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 #kayit-gosterge i{width:10px;height:10px;border-radius:50%;background:var(--tehlike);animation:nabiz 1s infinite}
 .ses-cal{display:inline-flex;align-items:center;gap:8px;min-height:38px;border-radius:19px;border:1px solid var(--cizgi);background:rgba(0,0,0,.2);padding:0 14px;font-weight:600;margin-top:4px}
 .yaz button.gonder{background:var(--vurgu);border-color:var(--vurgu);color:#fff;font-weight:700;padding:0 16px;font-size:15px}
+.alt-cubuk{position:absolute;left:10px;right:10px;bottom:calc(var(--alt) + 10px);z-index:5;display:flex;align-items:center;justify-content:space-around;padding:6px 8px;background:rgba(32,41,90,.92);border:1px solid var(--cizgi);border-radius:30px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.alt-cubuk button{flex:1;min-width:0;min-height:58px;border:0;background:none;color:var(--yazi);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;cursor:pointer;position:relative;border-radius:22px}
+.alt-cubuk button:active{background:rgba(255,255,255,.06)}
+.alt-cubuk svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.alt-cubuk button.etkin{color:var(--sari)}
+#acil-dugme{flex:0 0 58px;width:58px;height:58px;min-height:58px;border-radius:50%;background:var(--tehlike);color:#fff;overflow:hidden;margin-left:4px;box-shadow:0 0 0 4px rgba(255,107,129,.18)}
+#acil-dugme svg{width:28px;height:28px;position:relative}
+#acil-dugme i{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(90,19,38,.55);transition:height .1s linear}
 #bildirim-kutu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--alt) + 92px);z-index:20;background:var(--p2);border:1px solid var(--cizgi);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
 </style>
 </head>
@@ -200,13 +202,13 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
  </div>
  <div id="serit" class="serit gizli"></div>
  <div class="alt-cubuk">
-  <button id="kisiler-ac"><span>👥</span>Kişiler</button>
-  <button id="sohbet-ac"><span>💬</span>Sohbet<b class="rozet-sayi gizli" id="okunmamis"></b></button>
-  <button id="bulusma-dugme"><span>📍</span>Buluşalım</button>
-  <button id="gizle-dugme"><span>🙈</span>Gizle</button>
-  <button id="acil-dugme"><i></i><span>🚨</span>Acil</button>
+  <button id="kisiler-ac"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg>Kişiler</button>
+  <button id="sohbet-ac"><svg viewBox="0 0 24 24"><path d="M3 20l1.3-3.9A8.6 7.8 0 1 1 7.7 19L3 20"/></svg>Sohbet<b class="rozet-sayi gizli" id="okunmamis"></b></button>
+  <button id="bulusma-dugme"><svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="3"/><path d="M17.66 16.66 13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z"/></svg>Buluşalım</button>
+  <button id="gizle-dugme"></button>
+  <button id="acil-dugme" aria-label="Acil (2 saniye basılı tut)"><i></i><svg viewBox="0 0 24 24"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M18.5 4.5 18 5M2 12h1M12 2v1M4.93 4.93l.71.71M12 12v6"/></svg></button>
  </div>
- <button id="beni-ortala" title="Beni ortala">◎</button>
+ <button id="beni-ortala" title="Beni ortala" aria-label="Beni ortala"><svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
  <div id="sayfa" class="sayfa gizli"></div>
  <section id="sohbet" class="gizli">
   <header><b>💬 Grup sohbeti</b><button class="dugme" id="sohbet-kapat" style="margin:0">Harita</button></header>

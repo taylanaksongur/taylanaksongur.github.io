@@ -284,6 +284,9 @@ async function yenile() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { yenile(); webKonumBaslat(); } else webKonumDurdur(); });
 
+const GOZ_SVG = '<svg viewBox="0 0 24 24"><path d="M12 5c-4 0-7.33 2.33-10 7 2.67 4.67 6 7 10 7s7.33-2.33 10-7c-2.67-4.67-6-7-10-7z"/><circle cx="12" cy="12" r="2.5"/></svg>';
+const GOZ_KAPALI_SVG = '<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.58 10.59a2 2 0 0 0 2.83 2.83"/><path d="M9.36 5.37A9.5 9.5 0 0 1 12 5c4 0 7.33 2.33 10 7-.78 1.36-1.61 2.52-2.5 3.49m-2.14 1.86C15.73 18.45 13.94 19 12 19c-4 0-7.33-2.33-10-7 1.37-2.4 2.91-4.18 4.63-5.34"/></svg>';
+$('#gizle-dugme').innerHTML = GOZ_KAPALI_SVG + 'Gizle';
 let ilkGorunumYapildi = false;
 function ilkGorunum() {
   if (ilkGorunumYapildi || !harita || !veri) return;
@@ -314,7 +317,7 @@ function ciz() {
   const ben = veri.kisiler.find((k) => k.id === veri.ben);
   $('#gizle-dugme').classList.toggle('etkin', !!(ben && ben.gizli));
   if (ben) gizliUygula(!!ben.gizli);
-  $('#gizle-dugme').innerHTML = ben && ben.gizli ? '<span>👁</span>Görün' : '<span>🙈</span>Gizle';
+  $('#gizle-dugme').innerHTML = ben && ben.gizli ? GOZ_SVG + 'Görün' : GOZ_KAPALI_SVG + 'Gizle';
   const kalan = new Set();
   for (const k of gorunen) {
     kalan.add(k.id);
@@ -623,11 +626,11 @@ $('#mesaj-konum').onclick = () => { mesajKonum = !mesajKonum; $('#mesaj-konum').
 (() => {
   const d = $('#acil-dugme'), dolgu = d.querySelector('i');
   let t0 = 0, z = null;
-  const birak = () => { clearInterval(z); z = null; dolgu.style.width = '0'; };
+  const birak = () => { clearInterval(z); z = null; dolgu.style.height = '0'; };
   const bas = (e) => {
     e.preventDefault(); t0 = Date.now(); clearInterval(z);
     z = setInterval(() => {
-      const o = Math.min(1, (Date.now() - t0) / 2000); dolgu.style.width = o * 100 + '%';
+      const o = Math.min(1, (Date.now() - t0) / 2000); dolgu.style.height = o * 100 + '%';
       if (o >= 1) { birak(); acilGonder(); }
     }, 50);
   };
