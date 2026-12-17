@@ -711,8 +711,9 @@ $('#y-udid-txt').onclick = () => {
   const sade = (t) => String(t || '').replace(/[çÇ]/g, 'c').replace(/[ğĞ]/g, 'g').replace(/[ıİ]/g, 'i').replace(/[öÖ]/g, 'o').replace(/[şŞ]/g, 's').replace(/[üÜ]/g, 'u')
     .replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
   const xe = (t) => String(t).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
-  const satirlar = udidler.map((u) => `<dict><key>deviceIdentifier</key><string>${xe(u.udid)}</string><key>deviceName</key><string>${xe(sade(u.ad || u.cihazAdi) || 'iPhone ' + u.udid.slice(-6))}</string><key>devicePlatform</key><string>ios</string></dict>`).join('');
-  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Device UDIDs</key><array>' + satirlar + '</array></dict></plist>\n';
+  // Apple'ın örnek dosyasıyla birebir aynı düzen (girinti, anahtar sırası).
+  const satirlar = udidler.map((u) => `\t\t<dict>\n\t\t\t<key>devicePlatform</key>\n\t\t\t<string>ios</string>\n\t\t\t<key>deviceIdentifier</key>\n\t\t\t<string>${xe(u.udid)}</string>\n\t\t\t<key>deviceName</key>\n\t\t\t<string>${xe(sade(u.ad || u.cihazAdi) || 'iPhone ' + u.udid.slice(-6))}</string>\n\t\t</dict>\n`).join('');
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>Device UDIDs</key>\n\t<array>\n' + satirlar + '\t</array>\n</dict>\n</plist>\n';
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/octet-stream' })); a.download = 'kayak-cihazlar.deviceids'; a.click();
 };
 async function yIslem(yol, govde, mesaj) {
