@@ -707,9 +707,13 @@ $('#y-udid-link').onclick = async () => {
 };
 $('#y-udid-txt').onclick = () => {
   if (!udidler.length) { bildir('Liste boş'); return; }
-  const temiz = (t) => String(t || '').replace(/[\t\r\n]/g, ' ').slice(0, 50);
-  const txt = 'Device ID\tDevice Name\tDevice Platform\n' + udidler.map((u) => `${u.udid}\t${temiz(u.ad || u.cihazAdi || u.udid.slice(-6))} ${temiz(u.model)}\tios`).join('\n') + '\n';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = 'kayak-cihazlar.txt'; a.click();
+  // Apple'ın .deviceids (plist) biçimi; ad yalnız harf/rakam/boşluk (Türkçe harfler sadeleştirilir).
+  const sade = (t) => String(t || '').replace(/[çÇ]/g, 'c').replace(/[ğĞ]/g, 'g').replace(/[ıİ]/g, 'i').replace(/[öÖ]/g, 'o').replace(/[şŞ]/g, 's').replace(/[üÜ]/g, 'u')
+    .replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const xe = (t) => String(t).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+  const satirlar = udidler.map((u) => `<dict><key>deviceIdentifier</key><string>${xe(u.udid)}</string><key>deviceName</key><string>${xe(sade(u.ad || u.cihazAdi) || 'iPhone ' + u.udid.slice(-6))}</string><key>devicePlatform</key><string>ios</string></dict>`).join('');
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Device UDIDs</key><array>' + satirlar + '</array></dict></plist>\n';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' })); a.download = 'kayak-cihazlar.deviceids'; a.click();
 };
 async function yIslem(yol, govde, mesaj) {
   try { await api(yol, { method: 'POST', govde, yonetici: true }); if (mesaj) bildir(mesaj); await yonetimYenile(false); }
