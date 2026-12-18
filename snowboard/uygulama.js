@@ -49,13 +49,16 @@ function mesafe(a, b) {
 }
 const mYaz = (m) => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km';
 
-async function api(yol, { method = 'GET', govde, yonetici } = {}) {
+// Grup sunucu adresi: davet koduyla kurulan gruplar /g/KOD altında; kodsuz eski kayıt ana gruba gider.
+const TABAN = () => SUNUCU + (kimlik && kimlik.grup ? '/g/' + kimlik.grup : '');
+async function api(yol, { method = 'GET', govde, yonetici, aksi, taban } = {}) {
   const h = {};
   if (govde) h['Content-Type'] = 'application/json';
-  if (yonetici) h.Authorization = 'Bearer ' + aksiBelirtec();
+  if (yonetici && !aksi && kimlik && kimlik.yonetici) h['X-Kayak'] = kimlik.id + ':' + kimlik.anahtar;
+  else if (yonetici) h.Authorization = 'Bearer ' + aksiBelirtec();
   else if (kimlik) h['X-Kayak'] = kimlik.id + ':' + kimlik.anahtar;
   let c;
-  try { c = await fetch(SUNUCU + yol, { method, headers: h, body: govde ? JSON.stringify(govde) : undefined }); }
+  try { c = await fetch((taban || TABAN()) + yol, { method, headers: h, body: govde ? JSON.stringify(govde) : undefined }); }
   catch { const e = new Error('İnternet yok'); e.ag = true; throw e; }
   const v = await c.json().catch(() => ({}));
   if (!c.ok) { const e = new Error(v.hata || 'Hata ' + c.status); e.durum = c.status; throw e; }
@@ -77,19 +80,47 @@ function yonlendir() {
 addEventListener('hashchange', yonlendir);
 
 // ---------------- 1. katılım ----------------
+function swTaban() { try { caches.open('kayak-ayar').then((c) => c.put('/snowboard/__taban', new Response(TABAN()))); } catch { } }
+function kimlikKoy(v, ek) { kimlik = { id: v.id, anahtar: v.anahtar, ad: v.ad, ...ek }; ls.koy('kayak-kimlik', kimlik); swTaban(); }
+const kodAl = () => $('#kod').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 $('#katil').onclick = async () => {
-  const ad = $('#ad').value.trim();
+  const ad = $('#ad').value.trim(), kod = kodAl();
   $('#giris-hata').textContent = '';
+  if (!/^[A-Z0-9]{6}$/.test(kod)) { $('#giris-hata').textContent = 'Davet kodunu yaz (6 karakter).'; return; }
   if (ad.length < 2) { $('#giris-hata').textContent = 'Adını yaz.'; return; }
   $('#katil').disabled = true;
   try {
-    const v = await api('/katil', { method: 'POST', govde: { ad } });
-    kimlik = { id: v.id, anahtar: v.anahtar, ad: v.ad }; ls.koy('kayak-kimlik', kimlik);
+    const v = await api('/katil', { method: 'POST', govde: { ad }, taban: SUNUCU + '/g/' + kod });
+    kimlikKoy(v, { grup: kod });
     location.hash = '#kurulum'; yonlendir();
   } catch (e) { $('#giris-hata').textContent = e.message; }
   $('#katil').disabled = false;
 };
 $('#ad').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#katil').click(); });
+let kodZaman = null;
+$('#kod').addEventListener('input', () => {
+  const kod = kodAl(); $('#kod').value = kod; clearTimeout(kodZaman);
+  if (kod.length !== 6) { $('#kod-bilgi').textContent = ''; return; }
+  kodZaman = setTimeout(async () => {
+    try { const g = await api('/bilgi', { taban: SUNUCU + '/g/' + kod }); $('#kod-bilgi').innerHTML = '✓ Grup: <b>' + esc(g.ad) + '</b>' + (g.onayGerekli ? ' (onaylı katılım)' : ''); }
+    catch (e) { $('#kod-bilgi').innerHTML = '<span style="color:var(--tehlike)">' + esc(e.message) + '</span>'; }
+  }, 250);
+});
+$('#grup-kur').onclick = async () => {
+  const grupAd = $('#grup-ad').value.trim(), ad = $('#kur-ad').value.trim();
+  $('#kur-hata').textContent = '';
+  if (grupAd.length < 2) { $('#kur-hata').textContent = 'Grup adını yaz.'; return; }
+  if (ad.length < 2) { $('#kur-hata').textContent = 'Adını yaz.'; return; }
+  $('#grup-kur').disabled = true;
+  try {
+    const v = await api('/grup-kur', { method: 'POST', govde: { grupAd, ad }, taban: SUNUCU });
+    kimlikKoy(v, { grup: v.kod, yonetici: true });
+    bildir('Grup kuruldu. Davet kodu: ' + v.kod + ' — Menü → Yönetim → Paylaş', 6000);
+    location.hash = '#kurulum'; yonlendir();
+  } catch (e) { $('#kur-hata').textContent = e.message; }
+  $('#grup-kur').disabled = false;
+};
+(() => { const g = new URLSearchParams(location.search).get('g'); if (g) { $('#kod').value = g.toUpperCase(); $('#kod').dispatchEvent(new Event('input')); } })();
 
 // ---------------- 2. kurulum ----------------
 let kurulumZaman = null, kurulumPrompt = null;
@@ -99,7 +130,7 @@ function otLinki() {
   const a = (benBilgi && benBilgi.otAyar) || { monitoring: 2, locatorInterval: 30, locatorDisplacement: 50 };
   // iOS OwnTracks yapılandırmayı doğrularken tanımadığı anahtarı reddedebilir: yalnız iki uygulamanın da bildiği anahtarlar.
   const cfg = {
-    _type: 'configuration', mode: 3, url: SUNUCU + '/ot', auth: true, username: kimlik.id, password: kimlik.anahtar,
+    _type: 'configuration', mode: 3, url: TABAN() + '/ot', auth: true, username: kimlik.id, password: kimlik.anahtar,
     deviceId: 'telefon', tid: (benBilgi && benBilgi.tid) || 'KY', cmd: true, remoteConfiguration: true, ...a,
   };
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
@@ -107,7 +138,11 @@ function otLinki() {
 }
 
 async function benYenile() {
-  try { benBilgi = await api('/ben'); uygulamayaKimlik(); return benBilgi; }
+  try {
+    benBilgi = await api('/ben');
+    if (kimlik && (!!benBilgi.yonetici !== !!kimlik.yonetici || (benBilgi.grup && benBilgi.grup.ad !== kimlik.grupAd))) { kimlik.yonetici = !!benBilgi.yonetici; kimlik.grupAd = benBilgi.grup && benBilgi.grup.ad; ls.koy('kayak-kimlik', kimlik); }
+    uygulamayaKimlik(); return benBilgi;
+  }
   catch (e) {
     if (e.durum === 401) { // kayıt silinmiş / reddedilmiş
       ls.sil('kayak-kimlik'); ls.sil('kayak-kurulum-tamam'); kimlik = null; benBilgi = null;
@@ -118,7 +153,7 @@ async function benYenile() {
 }
 
 function uygulamayaKimlik() {
-  if (UYGULAMA && kimlik && benBilgi && benBilgi.durum === 'onayli') yerel({ tur: 'kimlik', id: kimlik.id, anahtar: kimlik.anahtar, sunucu: SUNUCU });
+  if (UYGULAMA && kimlik && benBilgi && benBilgi.durum === 'onayli') yerel({ tur: 'kimlik', id: kimlik.id, anahtar: kimlik.anahtar, sunucu: TABAN() });
 }
 function kurulumCiz() {
   $('#k-ad').textContent = kimlik.ad;
@@ -137,7 +172,7 @@ function kurulumCiz() {
   $('#adim-bagla').classList.toggle('tamam', baglandi);
   $('#elle').classList.toggle('gizli', !onayli);
   if (onayli) {
-    $('#elle-url').textContent = SUNUCU + '/ot'; $('#elle-kul').textContent = kimlik.id; $('#elle-sif').textContent = kimlik.anahtar;
+    $('#elle-url').textContent = TABAN() + '/ot'; $('#elle-kul').textContent = kimlik.id; $('#elle-sif').textContent = kimlik.anahtar;
   }
   $('#bagla-not').textContent = onayli ? (IOS ? 'Önce OwnTracks\'te bir kez: sol üst (i) → Ayarlar → en alta kaydır → Remote Control → “Allow external configuration” anahtarını aç. Sonra bu düğmeye dokun ve çıkan “Configuration changes” uyarısını onayla.' : 'OwnTracks açılınca “İçe aktar”a dokun.') : 'Onaydan sonra açılır.';
   const bildirimVar = typeof Notification !== 'undefined' && Notification.permission === 'granted';
@@ -205,7 +240,7 @@ async function bildirimAc(yonetici) {
     const { anahtar } = await api('/vapid');
     let sub = await kayit.pushManager.getSubscription();
     if (!sub) sub = await kayit.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(anahtar) });
-    await api(yonetici ? '/y/push' : '/push', { method: 'POST', govde: { sub: sub.toJSON() }, yonetici });
+    if (yonetici) await yApi('/y/push', { method: 'POST', govde: { sub: sub.toJSON() } }); else await api('/push', { method: 'POST', govde: { sub: sub.toJSON() } });
     bildir('Bildirimler açık ✓');
   } catch (e) { bildir('Bildirim açılamadı: ' + e.message, 5000); }
 }
@@ -313,6 +348,7 @@ function ciz() {
   const simdi = Date.now();
   const gorunen = veri.kisiler.filter((k) => k.son);
   const aktif = gorunen.filter((k) => (simdi - k.son.tst) / 1000 < ESKI_SN).length;
+  $('#grup-baslik').textContent = (veri.grup && veri.grup.ad) || 'Kayak';
   $('#kac-kisi').textContent = '· ' + aktif + '/' + veri.kisiler.length + ' aktif';
   const ben = veri.kisiler.find((k) => k.id === veri.ben);
   $('#gizle-dugme').classList.toggle('etkin', !!(ben && ben.gizli));
@@ -506,7 +542,7 @@ function mesajlariCiz() {
   k.querySelectorAll('[data-mid]').forEach((el) => el.onclick = (e) => {
     if (e.target.closest('.konum')) return;
     const x = mesajlar.find((m) => m.id === el.dataset.mid); if (!x) return;
-    const benim = kimlik && x.kimden === kimlik.id, yon = !!aksiBelirtec();
+    const benim = kimlik && x.kimden === kimlik.id, yon = yMod() === 'grup' || (yMod() === 'aksi' && !(kimlik && kimlik.grup));
     if (!benim && !yon) return;
     mesajSilSor(x, benim);
   });
@@ -533,7 +569,7 @@ async function mesajSilSor(x, benim) {
   if (!confirm((benim ? 'Mesajın' : x.ad + ' adlı kişinin mesajı') + ' herkesten silinsin mi?')) return;
   try {
     if (benim) await api('/mesaj-sil', { method: 'POST', govde: { id: x.id } });
-    else await api('/y/mesaj-sil', { method: 'POST', govde: { id: x.id }, yonetici: true });
+    else await yApi('/y/mesaj-sil', { method: 'POST', govde: { id: x.id } });
     silinenleriUygula([x.id]); bildir('Silindi');
   } catch (e) { bildir(e.message, 3500); }
 }
@@ -559,7 +595,7 @@ async function sesCal(b) {
     let u = sesler.get(id);
     if (!u) {
       b.textContent = '… yükleniyor';
-      const c = await fetch(SUNUCU + '/ses/' + id, { headers: { 'X-Kayak': kimlik.id + ':' + kimlik.anahtar } });
+      const c = await fetch(TABAN() + '/ses/' + id, { headers: { 'X-Kayak': kimlik.id + ':' + kimlik.anahtar } });
       if (!c.ok) throw new Error('Ses bulunamadı');
       u = URL.createObjectURL(await c.blob()); sesler.set(id, u);
     }
@@ -603,7 +639,7 @@ async function sesCal(b) {
     if (iptal) { bildir('Çok kısa, gönderilmedi. Basılı tutup konuş.'); return; }
     const blob = new Blob(parcalar, { type: mime.split(';')[0] });
     try {
-      const c = await fetch(SUNUCU + '/ses?sure=' + sure, { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Kayak': kimlik.id + ':' + kimlik.anahtar }, body: blob });
+      const c = await fetch(TABAN() + '/ses?sure=' + sure, { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Kayak': kimlik.id + ':' + kimlik.anahtar }, body: blob });
       const v = await c.json().catch(() => ({}));
       if (!c.ok) throw new Error(v.hata || 'Hata ' + c.status);
       sesler.set(v.id, URL.createObjectURL(blob));
@@ -670,36 +706,48 @@ function webKonumBaslat() {
 function webKonumDurdur() { if (izleyici != null) { navigator.geolocation.clearWatch(izleyici); izleyici = null; } }
 
 $('#menu-ac').onclick = () => {
-  const yon = !!aksiBelirtec();
-  sayfaAc(`<b>Menü</b>
+  const yon = !!yMod();
+  sayfaAc(`<b>Menü</b>${kimlik && kimlik.grup ? `<p class="alt" style="margin:6px 0">Grup: <b>${esc((veri && veri.grup && veri.grup.ad) || kimlik.grupAd || '')}</b> · kod <b style="letter-spacing:2px">${esc(kimlik.grup)}</b></p>` : ''}
+    <button class="dugme tam" data-a="davet">📨 Arkadaş davet et</button>
     <button class="dugme tam" data-a="kurulum">⚙️ Kurulum adımları (OwnTracks, ana ekran)</button>
     <button class="dugme tam" data-a="bildirim">🔔 Bildirimleri aç</button>
     ${yon ? '<button class="dugme tam" data-a="yonetim">🛠 Yönetim (onaylar, ayarlar)</button>' : ''}
+    <button class="dugme tam" data-a="cik">🚪 Gruptan çık / başka gruba geç</button>
     <p class="alt">Harita telefonda saklanır, internetsiz de açılır. Başkalarının yeri internet gelince güncellenir.</p>`);
   const s = $('#sayfa');
   s.querySelector('[data-a=kurulum]').onclick = () => { s.classList.add('gizli'); location.hash = '#kurulum'; };
   s.querySelector('[data-a=bildirim]').onclick = () => bildirimAc(false);
+  s.querySelector('[data-a=davet]').onclick = () => paylas('katil');
+  s.querySelector('[data-a=cik]').onclick = () => $('#kayit-sil').click();
   const y = s.querySelector('[data-a=yonetim]'); if (y) y.onclick = () => { s.classList.add('gizli'); location.hash = '#yonetim'; };
 };
 
 // ---------------- 4. yönetim ----------------
 let yZaman = null, yVeri = null;
+// Yönetim: grup yöneticisi kendi grubunu, Aksi yöneticisi (Taylan) kodsuz ana grubu yönetir.
+function yMod() { return kimlik && kimlik.yonetici ? 'grup' : (aksiBelirtec() ? 'aksi' : null); }
+const yApi = (yol, o = {}) => api(yol, { ...o, yonetici: true, aksi: yMod() === 'aksi', taban: yMod() === 'aksi' ? SUNUCU : undefined });
 async function yonetimAc() {
   $('#y-haritaya').onclick = (e) => { e.preventDefault(); location.hash = ''; };
-  if (!aksiBelirtec()) { $('#y-hata').innerHTML = 'Önce <a href="/Aksi/" style="color:var(--mavi)">Aksi</a>\'de yönetici olarak giriş yap.'; return; }
-  await yonetimYenile(true); udidYenile();
+  document.querySelectorAll('.aksi-ozel').forEach((e) => e.classList.toggle('gizli', !aksiBelirtec()));
+  const geri = document.querySelector('#yonetim a[href="/Aksi/"]'); if (geri) geri.classList.toggle('gizli', !aksiBelirtec());
+  if (!yMod()) { $('#y-hata').innerHTML = 'Bu ekran grup yöneticisine açık.'; return; }
+  await yonetimYenile(true); if (aksiBelirtec()) udidYenile();
   clearInterval(yZaman); yZaman = setInterval(() => { if (!document.hidden && location.hash === '#yonetim') yonetimYenile(false); }, 20000);
 }
 async function yonetimYenile(formuDoldur) {
-  try { yVeri = await api('/y/liste', { yonetici: true }); $('#y-hata').textContent = ''; }
+  try { yVeri = await yApi('/y/liste'); $('#y-hata').textContent = ''; }
   catch (e) { $('#y-hata').textContent = e.message; return; }
-  const a = yVeri.ayar;
+  const a = yVeri.ayar, gb = yVeri.grup || {};
+  $('#y-grup-kart').classList.toggle('gizli', !gb.kod);
+  if (gb.kod) { $('#y-kod').textContent = gb.kod; if (formuDoldur) { $('#y-grup-ad').value = gb.ad; $('#y-onay-gerekli').checked = !!gb.onayGerekli; } }
   const modAd = { 2: 'hareket (sık)', 1: 'seyrek', '-1': 'sessiz' }[yVeri.mod];
   $('#y-durum').textContent = `Bugün ${yVeri.istekBugun.toLocaleString('tr')} istek (sigorta ${yVeri.sigorta.toLocaleString('tr')}). Telefonlar şu an: ${modAd}. Onaylı isim: ${yVeri.onayliAdlar || 0} (bu adlarla girenler onay beklemez).`;
   const bekleyen = yVeri.kisiler.filter((k) => k.durum === 'bekliyor');
   $('#y-bekleyen').innerHTML = bekleyen.length ? bekleyen.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${once(k.kayit)}</small></div><button class="dugme ana" data-onay="${k.id}">Onayla</button><button class="dugme" data-red="${k.id}">Reddet</button></div>`).join('') : '<span class="alt">Bekleyen yok.</span>';
   const onayli = yVeri.kisiler.filter((k) => k.durum === 'onayli');
-  $('#y-grup').innerHTML = onayli.length ? onayli.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${k.son ? once(k.son.tst) + (k.son.kaynak === 'ot' ? (k.uygulama ? ' · 📱 Uygulama' : ' · OwnTracks') : ' · sayfa') + (k.son.batt != null ? ' · 🔋%' + k.son.batt : '') : 'konum yok'}${k.gizli ? ' · gizli' : ''}${k.bildirim ? ' · 🔔' : ''}</small></div><button class="dugme" data-sil="${k.id}">Çıkar</button></div>`).join('') : '<span class="alt">Henüz kimse yok.</span>';
+  $('#y-grup').innerHTML = onayli.length ? onayli.map((k) => `<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.ad)}</b><small>${k.son ? once(k.son.tst) + (k.son.kaynak === 'ot' ? (k.uygulama ? ' · 📱 Uygulama' : ' · OwnTracks') : ' · sayfa') + (k.son.batt != null ? ' · 🔋%' + k.son.batt : '') : 'konum yok'}${k.gizli ? ' · gizli' : ''}${k.bildirim ? ' · 🔔' : ''}</small></div>${gb.kod ? `<button class="dugme" data-yon="${k.id}" data-deger="${k.yonetici ? '' : '1'}">${k.yonetici ? '★ Yönetici' : '☆'}</button>` : ''}<button class="dugme" data-sil="${k.id}">Çıkar</button></div>`).join('') : '<span class="alt">Henüz kimse yok.</span>';
+  document.querySelectorAll('#yonetim [data-yon]').forEach((b) => b.onclick = () => yIslem('/y/yonetici', { id: b.dataset.yon, deger: !!b.dataset.deger }, b.dataset.deger ? 'Yönetici yapıldı' : 'Yöneticilik kaldırıldı'));
   document.querySelectorAll('#yonetim [data-onay]').forEach((b) => b.onclick = () => yIslem('/y/onay', { id: b.dataset.onay }));
   document.querySelectorAll('#yonetim [data-red]').forEach((b) => b.onclick = () => yIslem('/y/sil', { id: b.dataset.red }));
   document.querySelectorAll('#yonetim [data-sil]').forEach((b) => b.onclick = () => confirm('Gruptan çıkarılsın mı? Adı da unutulur; tekrar girerse onay gerekir.') && yIslem('/y/sil', { id: b.dataset.sil }));
@@ -711,24 +759,29 @@ async function yonetimYenile(formuDoldur) {
 }
 let udidler = [];
 async function udidYenile() {
-  try { udidler = (await api('/y/udid', { yonetici: true })).udidler || []; } catch { return; }
+  try { udidler = (await api('/y/udid', { yonetici: true, aksi: true, taban: SUNUCU })).udidler || []; } catch { return; }
   $('#y-udid').innerHTML = udidler.length ? udidler.map((u) => `<div class="satir"><div class="renk" style="background:#e8ecff">📱</div><div class="ic"><b>${esc(u.ad || u.cihazAdi || '?')}</b><small>${esc(u.model)} · iOS ${esc(u.surum)} · ${once(u.zaman)}<br><code style="font-size:11px">${esc(u.udid)}</code></small></div><button class="dugme" data-udid-sil="${esc(u.udid)}">Sil</button></div>`).join('') : '<span class="alt">Henüz kayıtlı iPhone yok.</span>';
   document.querySelectorAll('#yonetim [data-udid-sil]').forEach((b) => b.onclick = async () => {
     if (!confirm('Listeden silinsin mi? (Apple hesabındaki kaydı silmez)')) return;
-    try { await api('/y/udid-sil', { method: 'POST', govde: { udid: b.dataset.udidSil }, yonetici: true }); udidYenile(); } catch (e) { bildir(e.message); }
+    try { await api('/y/udid-sil', { method: 'POST', govde: { udid: b.dataset.udidSil }, yonetici: true, aksi: true, taban: SUNUCU }); udidYenile(); } catch (e) { bildir(e.message); }
   });
 }
 // Paylaşım linkleri (WhatsApp vb. için telefonun paylaş menüsü)
 const PAYLAS = {
-  katil: { url: location.origin + '/snowboard/', metin: '🏂 Sarıkamış grubu: birbirimizi haritada görmek için linke gir, adını yaz. iPhone\'da Safari ile aç.' },
+  get katil() {
+    const kod = (yVeri && yVeri.grup && yVeri.grup.kod) || (kimlik && kimlik.grup) || '';
+    const ad = (yVeri && yVeri.grup && yVeri.grup.ad) || (kimlik && kimlik.grupAd) || 'Kayak';
+    return { url: location.origin + '/snowboard/' + (kod ? '?g=' + kod : ''), metin: `🏂 ${ad}: kayarken birbirimizi haritada görelim. Linke gir, adını yaz${kod ? ` (davet kodu: ${kod})` : ''}.` };
+  },
   udid: { url: location.origin + '/Aksi/kayak-yukle/udid.html', metin: '📱 iPhone kullananlar: Kayak uygulaması için telefonunu kaydet (1 dk). Safari ile aç → adını yaz → Cihazımı kaydet → Ayarlar → Profil İndirildi → Yükle.' },
   yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Kayak uygulaması hazır. iPhone\'da Safari ile aç → Yükle. (Önce cihaz kaydı yapanlar kurabilir.)' },
 };
-document.querySelectorAll('[data-paylas]').forEach((b) => b.onclick = async () => {
-  const p = PAYLAS[b.dataset.paylas];
+async function paylas(tur) {
+  const p = PAYLAS[tur];
   if (navigator.share) { try { await navigator.share({ text: p.metin, url: p.url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(p.metin + '\n' + p.url); bildir('Kopyalandı, gruba yapıştır', 3000); } catch { prompt('Link:', p.url); }
-});
+}
+document.querySelectorAll('[data-paylas]').forEach((b) => b.onclick = () => paylas(b.dataset.paylas));
 document.querySelectorAll('[data-kopyala-link]').forEach((b) => b.onclick = async () => {
   const p = PAYLAS[b.dataset.kopyalaLink];
   try { await navigator.clipboard.writeText(p.url); bildir('Kopyalandı: ' + p.url, 3000); } catch { prompt('Link:', p.url); }
@@ -744,9 +797,10 @@ $('#y-udid-txt').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/octet-stream' })); a.download = 'kayak-cihazlar.txt'; a.click();
 };
 async function yIslem(yol, govde, mesaj) {
-  try { await api(yol, { method: 'POST', govde, yonetici: true }); if (mesaj) bildir(mesaj); await yonetimYenile(false); }
+  try { await yApi(yol, { method: 'POST', govde }); if (mesaj) bildir(mesaj); await yonetimYenile(false); }
   catch (e) { bildir(e.message, 4000); }
 }
+$('#y-grup-kaydet').onclick = () => yIslem('/y/ayar', { grupAd: $('#y-grup-ad').value, onayGerekli: $('#y-onay-gerekli').checked }, 'Kaydedildi ✓');
 $('#y-ayar-kaydet').onclick = () => yIslem('/y/ayar', { acilis: $('#y-acilis').value, kapanis: $('#y-kapanis').value, aralik: +$('#y-aralik').value, mesafe: +$('#y-mesafe').value }, 'Kaydedildi ✓');
 $('#y-bitis-kaydet').onclick = () => { const v = $('#y-bitis').value; yIslem('/y/ayar', { bitis: v ? new Date(v).getTime() : null }, 'Bitiş kaydedildi ✓'); };
 $('#y-bitir').onclick = () => confirm('Takip şimdi bitsin mi? Telefonlar sessiz moda geçer.') && yIslem('/y/ayar', { bitti: true, bitis: null }, 'Takip bitti');
@@ -765,6 +819,7 @@ $('#ana-ekrana-ekle').addEventListener('click', () => { if (IOS) { try { session
 
 // ---------------- başlangıç ----------------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+swTaban();
 if (location.pathname.endsWith('/index.html')) history.replaceState(null, '', location.pathname.replace(/index\.html$/, '') + location.hash);
 (async () => {
   ekleBalonu();

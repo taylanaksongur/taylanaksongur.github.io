@@ -1,5 +1,5 @@
 /* Aksi Kayak service worker: offline harita + bildirim. */
-const SURUM = 'kayak-v17';
+const SURUM = 'kayak-v18';
 const SUNUCU = (self.location.search.match(/sunucu=([^&]+)/) || [])[1] ? decodeURIComponent(self.location.search.match(/sunucu=([^&]+)/)[1]) : 'https://aksi.aksisystems.workers.dev';
 const KABUK = ['./', 'uygulama.js', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png',
   'kutuphane/maplibre-gl.mjs', 'kutuphane/maplibre-gl-worker.mjs', 'kutuphane/maplibre-gl.css', 'kutuphane/pmtiles.js', 'kutuphane/basemaps.js',
@@ -10,7 +10,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SURUM).then((c) => Promise.all(KABUK.map((u) => c.add(u).catch(() => { })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SURUM).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== SURUM && k !== 'kayak-ayar').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -35,7 +35,9 @@ self.addEventListener('push', (e) => {
     let m = { baslik: 'Aksi Kayak', metin: 'Yeni bildirim', url: '/snowboard/' };
     try {
       const sub = await self.registration.pushManager.getSubscription();
-      const c = await fetch(SUNUCU + '/bildirim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: sub && sub.endpoint }) });
+      const tr = await caches.open('kayak-ayar').then((ca) => ca.match('/snowboard/__taban')).catch(() => null);
+      const taban = tr ? await tr.text() : SUNUCU;
+      const c = await fetch(taban + '/bildirim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: sub && sub.endpoint }) });
       if (c.ok) m = Object.assign(m, await c.json());
     } catch { }
     await self.registration.showNotification(m.baslik, { body: m.metin, tag: m.etiket, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: m.url || '/snowboard/' }, requireInteraction: !!m.acil, vibrate: m.acil ? [300, 100, 300, 100, 300] : [150] });

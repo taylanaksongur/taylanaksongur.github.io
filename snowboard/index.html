@@ -130,12 +130,26 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
  <div class="kutu">
   <div style="font-size:44px;margin-top:20px">🏂</div>
   <h1>Aksi Kayak</h1>
-  <p class="alt">Sarıkamış grubu: kayarken herkes birbirinin yerini görür. Adını yaz, onaydan sonra haritaya girersin.</p>
+  <p class="alt">Kayarken grubundaki herkes birbirini haritada görür. Davet koduyla katıl ya da kendi grubunu kur.</p>
   <div class="kart">
+   <b>Gruba katıl</b>
+   <label class="etiket" for="kod">Davet kodu</label>
+   <input id="kod" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="43YBMN" style="text-transform:uppercase;letter-spacing:6px;font-family:ui-monospace,Menlo,monospace">
+   <div class="alt" id="kod-bilgi" style="min-height:20px;margin-top:4px"></div>
    <label class="etiket" for="ad">Adın</label>
-   <input id="ad" type="text" maxlength="24" autocomplete="name" placeholder="Örn. Taylan">
+   <input id="ad" type="text" maxlength="24" autocomplete="name" placeholder="Taylan">
    <div class="hata" id="giris-hata"></div>
    <button class="dugme ana tam" id="katil">Katıl</button>
+  </div>
+  <div class="kart">
+   <b>Yeni grup kur</b>
+   <label class="etiket" for="grup-ad">Grup adı</label>
+   <input id="grup-ad" type="text" maxlength="30" placeholder="Sarıkamış 2027">
+   <label class="etiket" for="kur-ad">Adın</label>
+   <input id="kur-ad" type="text" maxlength="24" autocomplete="name" placeholder="Taylan">
+   <div class="hata" id="kur-hata"></div>
+   <button class="dugme tam" id="grup-kur">Grubu kur</button>
+   <p class="alt">Grubu kuran yönetici olur. Kodu paylaşırsın, gelenler onay beklemeden katılır (istersen onayı açarsın).</p>
   </div>
  </div>
 </section>
@@ -152,12 +166,12 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
    <a class="dugme ana" id="ot-ios" target="_blank" rel="noopener" href="https://apps.apple.com/app/owntracks/id692424691"> App Store'dan indir</a>
    <a class="dugme ana" id="ot-android" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=org.owntracks.android">▶ Google Play'den indir</a>
    <br><button class="dugme" id="indirdim">İndirdim</button>
-   <p class="alt" id="ios-uygulama" style="margin:10px 0 0">iPhone'da OwnTracks yerine <a href="/Aksi/kayak-yukle/" style="color:var(--mavi)">Kayak uygulamasını</a> da kurabilirsin (Taylan'ın sertifikasına kayıtlı telefonlar).</p>
+   <p class="alt" id="ios-uygulama" style="margin:10px 0 0">iPhone'da OwnTracks yerine <a href="/Aksi/kayak-yukle/" style="color:var(--mavi)">Kayak uygulamasını</a> da kurabilirsin (cihazı kayıtlı telefonlar).</p>
   </div></div>
 
   <div class="kart adim" id="adim-onay"><div class="no">2</div><div class="ic">
    <b>Onay</b>
-   <span class="alt" id="onay-metin"><span class="bekle"></span>Taylan'ın onayı bekleniyor…</span>
+   <span class="alt" id="onay-metin"><span class="bekle"></span>Grup yöneticisinin onayı bekleniyor…</span>
   </div></div>
 
   <div class="kart adim" id="adim-bagla"><div class="no">3</div><div class="ic">
@@ -196,7 +210,7 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 <section id="harita-ekran" class="gizli">
  <div id="harita"></div>
  <div class="ust-cubuk">
-  <div class="hap"><span>🏂</span><b>Sarıkamış</b><span class="alt" id="kac-kisi"></span></div>
+  <div class="hap"><span>🏂</span><b id="grup-baslik">Kayak</b><span class="alt" id="kac-kisi"></span></div>
   <div class="bosluk"></div>
   <div class="hap yuvarlak" id="menu-ac" title="Menü">☰</div>
  </div>
@@ -234,11 +248,18 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
   <h1>Kayak yönetimi</h1>
   <p class="alt" id="y-durum"></p>
   <div id="y-hata" class="hata"></div>
+  <h2>Grup</h2>
+  <div class="kart" id="y-grup-kart">
+   <div style="display:flex;align-items:center;gap:10px"><div class="ic" style="flex:1"><small class="alt">Davet kodu</small><div id="y-kod" style="font:700 28px ui-monospace,Menlo,monospace;letter-spacing:6px"></div></div></div>
+   <label class="etiket">Grup adı</label><input type="text" id="y-grup-ad" maxlength="30">
+   <label style="display:flex;align-items:center;gap:10px;margin:12px 0 4px"><input type="checkbox" id="y-onay-gerekli" style="width:22px;height:22px"> <span>Katılım için onayım gereksin</span></label>
+   <button class="dugme ana" id="y-grup-kaydet">Kaydet</button>
+  </div>
   <h2>Paylaş</h2>
   <div class="kart" id="y-paylas">
    <div class="satir"><div class="ic"><b>Gruba katıl</b><small>aksi.systems/snowboard · herkes</small></div><button class="dugme ana" data-paylas="katil">Paylaş</button><button class="dugme" data-kopyala-link="katil">Kopyala</button></div>
-   <div class="satir"><div class="ic"><b>iPhone cihaz kaydı</b><small>Uygulama için önce bu (bir kez)</small></div><button class="dugme ana" data-paylas="udid">Paylaş</button><button class="dugme" data-kopyala-link="udid">Kopyala</button></div>
-   <div class="satir"><div class="ic"><b>iPhone uygulamasını yükle</b><small>Kaydı Apple'a eklenmiş telefonlar</small></div><button class="dugme ana" data-paylas="yukle">Paylaş</button><button class="dugme" data-kopyala-link="yukle">Kopyala</button></div>
+   <div class="satir aksi-ozel"><div class="ic"><b>iPhone cihaz kaydı</b><small>Uygulama için önce bu (bir kez)</small></div><button class="dugme ana" data-paylas="udid">Paylaş</button><button class="dugme" data-kopyala-link="udid">Kopyala</button></div>
+   <div class="satir aksi-ozel"><div class="ic"><b>iPhone uygulamasını yükle</b><small>Kaydı Apple'a eklenmiş telefonlar</small></div><button class="dugme ana" data-paylas="yukle">Paylaş</button><button class="dugme" data-kopyala-link="yukle">Kopyala</button></div>
   </div>
   <h2>Onay bekleyenler</h2><div class="kart" id="y-bekleyen"></div>
   <h2>Grup</h2><div class="kart" id="y-grup"></div>
@@ -261,8 +282,8 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
    <button class="dugme tehlike" id="y-bitir">Takibi şimdi bitir</button>
    <button class="dugme" id="y-baslat">Takibi aç</button>
   </div>
-  <h2>iPhone uygulaması (Kayak)</h2>
-  <div class="kart">
+  <h2 class="aksi-ozel">iPhone uygulaması (Kayak)</h2>
+  <div class="kart aksi-ozel">
    <p class="alt">Arkadaşların bu linki iPhone'da Safari ile açıp cihazını kaydeder. Sonra listeyi Apple'a yükle, profili yenile.</p>
    <button class="dugme ana" id="y-udid-txt">⬇︎ Apple listesi (.txt)</button>
    <a class="dugme" href="/Aksi/kayak-yukle/sertifika.html" target="_blank" rel="noopener">Sertifika sayfası</a>
@@ -285,6 +306,6 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 <div id="bildirim-kutu" class="gizli"></div>
 <script src="kutuphane/pmtiles.js"></script>
 <script src="kutuphane/basemaps.js"></script>
-<script type="module" src="uygulama.js?v=17"></script>
+<script type="module" src="uygulama.js?v=18"></script>
 </body>
 </html>
