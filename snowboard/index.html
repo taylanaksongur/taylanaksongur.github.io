@@ -202,6 +202,25 @@ body.misafir #misafir-katil{display:flex;position:absolute;left:16px;right:16px;
 #acil-dugme{background:linear-gradient(160deg,rgba(255,140,158,.95),rgba(255,90,115,.8));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 4px rgba(255,107,129,.18)}
 #bas-konus .pt{background:linear-gradient(160deg,rgba(120,140,255,.97),rgba(74,99,255,.8));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(74,99,255,.45),0 0 0 3px rgba(255,255,255,.18)}
 body.misafir #misafir-katil{background:linear-gradient(160deg,rgba(120,140,255,.95),rgba(74,99,255,.8));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 24px rgba(0,0,0,.4)}
+/* ---- cam görünüm: her yer (paneller, menüler, kartlar, düğmeler, sohbet, giriş ve yönetim ekranları) ---- */
+:root{--cam:linear-gradient(160deg,rgba(40,50,110,.58),rgba(15,20,48,.55));--cam-bulanik:blur(20px) saturate(180%);--cam-kenar:rgba(255,255,255,.22);--cam-golge:inset 0 1px 0 rgba(255,255,255,.38),0 12px 32px rgba(0,0,0,.38);--ic:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.035));--ic-kenar:rgba(255,255,255,.14);--ic-golge:inset 0 1px 0 rgba(255,255,255,.2)}
+.ekran{background:radial-gradient(70% 45% at 12% 6%,rgba(74,99,255,.38),transparent 70%),radial-gradient(60% 40% at 95% 70%,rgba(79,195,255,.22),transparent 70%),radial-gradient(50% 35% at 20% 100%,rgba(54,211,154,.14),transparent 70%),var(--zemin)}
+.sayfa,.secim .grup2,.secim .vazgec,#bildirim-kutu,.konusan,.maplibregl-ctrl-attrib{background:var(--cam)!important;-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);border:1px solid var(--cam-kenar);box-shadow:var(--cam-golge)}
+.sayfa{border-bottom:0;border-left:0;border-right:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 -12px 32px rgba(0,0,0,.4)}
+.sayfa .tutamac{background:rgba(255,255,255,.35)}
+.secim{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.secim button{border-bottom-color:rgba(255,255,255,.1)}
+#sohbet{background:rgba(10,14,36,.62);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%)}
+.kart,.karo,.secenek,.grup-satir,.rozet,.dugme,.hazir button,.yaz button,.mesaj,.ses-cal,.mesaj .konum,.serit button,.grup-kart .dugmeler button,.adim .no{background:var(--ic);border-color:var(--ic-kenar);box-shadow:var(--ic-golge)}
+input[type=text],input[type=time],input[type=number],input[type=datetime-local],.yaz input,select,textarea{background:rgba(0,0,0,.22);border-color:var(--ic-kenar);box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
+.dugme.ana,.yaz button.gonder,.mesaj.benim{background:linear-gradient(160deg,rgba(120,140,255,.95),rgba(74,99,255,.78));border-color:rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 18px rgba(74,99,255,.3)}
+.dugme.tehlike,.yaz button.mik.kayit{background:linear-gradient(160deg,rgba(255,107,129,.38),rgba(255,107,129,.18));border-color:rgba(255,107,129,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.secenek.secili,.grup-satir.aktif{background:linear-gradient(160deg,color-mix(in srgb,var(--r,#4a63ff) 26%,transparent),color-mix(in srgb,var(--r,#4a63ff) 10%,transparent))}
+.grup-satir.aktif{--r:var(--vurgu)}
+.grup-kart{background:linear-gradient(140deg,rgba(90,112,255,.6),rgba(40,52,140,.5) 60%,rgba(24,31,69,.45));-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);border-color:rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 28px rgba(0,0,0,.3)}
+.serit.bilgi{background:linear-gradient(160deg,rgba(74,99,255,.5),rgba(40,50,110,.45));-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);border-color:rgba(255,255,255,.28);box-shadow:var(--cam-golge)}
+.serit.acil,#kayit-gosterge{background:linear-gradient(160deg,rgba(255,107,129,.62),rgba(120,20,45,.55));-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);border-color:rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(0,0,0,.35)}
+.ik-buyuk{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border-color:var(--ic-kenar);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 28px rgba(0,0,0,.3)}
 </style>
 </head>
 <body>
