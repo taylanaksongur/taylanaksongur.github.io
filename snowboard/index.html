@@ -20,7 +20,7 @@
 html,body{margin:0;height:100%;position:relative;overflow:hidden;background:var(--zemin);color:var(--yazi);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
 button,input{font:inherit;color:inherit}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-input,textarea,code,.mesaj{-webkit-user-select:text;user-select:text}
+input,textarea,code{-webkit-user-select:text;user-select:text}
 button,a{-webkit-touch-callout:none;touch-action:manipulation}
 .gizli{display:none!important}
 .ekran{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(var(--ust) + 18px) 18px calc(var(--alt) + 24px)}
@@ -83,28 +83,9 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 .maplibregl-ctrl-attrib{font-size:10px;background:rgba(15,20,48,.7)!important;color:var(--soluk)}
 .maplibregl-ctrl-attrib a{color:var(--soluk)}
 .maplibregl-ctrl-bottom-right{bottom:calc(var(--alt) + 86px)}
-#ekle-balon{position:fixed;left:12px;right:12px;bottom:calc(var(--alt) + 14px);z-index:30;background:#fff;color:#0f1430;border-radius:18px;padding:14px 44px 14px 16px;font-size:15px;line-height:1.4;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:balon 1.6s ease-in-out infinite}
-#ekle-balon:after{content:"";position:absolute;left:calc(50% - 12px);bottom:-11px;border:12px solid transparent;border-bottom:0;border-top-color:#fff}
-#ekle-balon b{white-space:nowrap}
-#ekle-balon .kapat{position:absolute;right:6px;top:6px;width:36px;height:36px;border:0;background:none;font-size:20px;color:#5a628f}
-#ekle-balon .ok{font-size:22px;display:block;text-align:center;margin-top:4px}
-@keyframes balon{50%{transform:translateY(-5px)}}
 #beni-ortala{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 120px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);font-size:24px;display:grid;place-items:center;cursor:pointer}
 .rozet-sayi{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;background:var(--tehlike);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
-#sohbet,#telsiz{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
-#telsiz{z-index:13}
-#telsiz header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--cizgi)}
-#telsiz header b{flex:1;font-size:18px}
-#t-kanal{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;min-height:44px}
-#t-kanal span{display:inline-flex;align-items:center;gap:6px;background:var(--p2,#20295a);border:1px solid var(--cizgi);border-radius:999px;padding:4px 10px 4px 4px;font-size:13px}
-#t-kanal i{width:22px;height:22px;border-radius:50%;display:inline-block}
-#t-orta{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:10px}
-#t-konusan{min-height:28px;font:600 17px Sora,sans-serif;text-align:center}
-#t-bas{width:min(62vw,250px);aspect-ratio:1;border-radius:50%;border:3px solid var(--vurgu);background:radial-gradient(circle at 50% 40%,#2a3680,#181f45);color:var(--yazi);font:700 22px Sora,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 0 0 0 rgba(74,99,255,.5);transition:transform .1s}
-#t-bas.kayit{background:radial-gradient(circle at 50% 40%,#ff8a9b,#c8384f);border-color:#ff6b81;transform:scale(.96);box-shadow:0 0 0 14px rgba(255,107,129,.18)}
-#t-bas.mesgul{opacity:.5}
-#t-bas small{display:block;font:500 13px 'IBM Plex Sans',sans-serif;opacity:.8;margin-top:6px}
-#t-gecmis{max-height:32vh;overflow:auto;padding:0 12px calc(12px + env(safe-area-inset-bottom))}
+#sohbet{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
 #sohbet header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--cizgi)}
 #sohbet header b{flex:1;font-size:18px}
 #mesajlar{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
@@ -134,6 +115,73 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 #acil-dugme svg{width:28px;height:28px;position:relative}
 #acil-dugme i{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(90,19,38,.55);transition:height .1s linear}
 #bildirim-kutu{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--alt) + 92px);z-index:20;background:var(--p2);border:1px solid var(--cizgi);padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+/* yeni görünüm */
+.ik-buyuk{width:72px;height:72px;border-radius:22px;margin:0 auto 10px;display:grid;place-items:center;background:linear-gradient(145deg,#2a3680,#181f45);border:1px solid var(--cizgi)}
+#giris .ik-buyuk{margin:14px 0 10px}
+.ik-buyuk svg{width:36px;height:36px;fill:none;stroke:var(--mavi);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hap svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hap.yuvarlak svg{width:22px;height:22px}
+.grup-hap{border:1px solid var(--cizgi);color:var(--yazi);cursor:pointer;padding:0 10px 0 6px;max-width:72vw;min-height:48px;gap:10px}
+.grup-ikon{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,var(--vurgu),#2d3fb0);display:grid;place-items:center;flex:0 0 34px}
+.grup-ikon svg{width:20px;height:20px;stroke:#fff}
+.grup-yazi{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;min-width:0}
+.grup-yazi b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.grup-yazi small{font-size:12px;color:var(--soluk)}
+.grup-hap .ok{width:18px;height:18px;color:var(--soluk);flex:0 0 18px}
+#bas-konus{flex:0 0 76px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;gap:2px}
+#bas-konus .pt{width:56px;height:56px;margin-top:-26px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#5b72ff,#3247d6);box-shadow:0 6px 18px rgba(74,99,255,.45),0 0 0 4px var(--zemin);transition:transform .12s}
+#bas-konus .pt svg{width:26px;height:26px;stroke:#fff}
+#bas-konus.kayit .pt{background:linear-gradient(145deg,#ff8a9b,#e0435d);transform:scale(1.1);box-shadow:0 0 0 4px var(--zemin),0 0 0 12px rgba(255,107,129,.25)}
+#bas-konus.dinle .pt{box-shadow:0 6px 18px rgba(0,0,0,.4),0 0 0 4px var(--zemin),0 0 0 8px var(--konusan-renk,#36d39a)}
+#takip-dugme .nokta-mod{position:absolute;top:8px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px rgba(32,41,90,.95)}
+.konusan{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--alt) + 96px);z-index:9;display:flex;align-items:center;gap:10px;background:rgba(24,31,69,.95);border:1px solid var(--cizgi);border-radius:22px;padding:8px 16px 8px 10px;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.konusan i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;color:#0f1430;font-weight:800}
+.konusan .dalga{display:inline-flex;gap:3px;align-items:center;height:16px}
+.konusan .dalga b{width:3px;border-radius:2px;background:currentColor;animation:dalga .9s ease-in-out infinite}
+.konusan .dalga b:nth-child(2){animation-delay:.15s}.konusan .dalga b:nth-child(3){animation-delay:.3s}.konusan .dalga b:nth-child(4){animation-delay:.45s}
+@keyframes dalga{0%,100%{height:4px}50%{height:16px}}
+.sayfa h3{font-size:13px;font-weight:600;color:var(--soluk);text-transform:uppercase;letter-spacing:.8px;margin:18px 2px 10px}
+.grup-kart{border-radius:20px;padding:16px;background:linear-gradient(140deg,#2a3a95 0%,#1c2560 60%,#181f45 100%);border:1px solid #3a4a9a;position:relative;overflow:hidden}
+.grup-kart:after{content:"";position:absolute;right:-30px;bottom:-40px;width:160px;height:120px;background:linear-gradient(135deg,transparent 45%,rgba(255,255,255,.06) 45%,rgba(255,255,255,.06) 55%,transparent 55%);transform:skewX(-20deg)}
+.grup-kart .ad{font-size:20px;font-weight:700}
+.grup-kart .bilgi{color:#c5cdf5;font-size:13px;margin-top:2px}
+.grup-kart .kod{font:700 15px ui-monospace,Menlo,monospace;letter-spacing:3px;background:rgba(0,0,0,.25);border-radius:8px;padding:2px 8px}
+.grup-kart .dugmeler{display:flex;gap:8px;margin-top:12px;position:relative;z-index:1}
+.grup-kart .dugmeler button{flex:1;min-height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.1);font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.karolar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.karo{position:relative;min-height:96px;border-radius:18px;border:1px solid var(--cizgi);background:var(--p2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:12.5px;font-weight:600;line-height:1.2;text-align:center;padding:8px 4px;cursor:pointer}
+.karo:active{transform:scale(.97)}
+.karo .ik,.secenek .ik{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--r,#4a63ff) 18%,transparent);color:var(--r,#4a63ff)}
+.karo svg,.secenek svg,.ayar-satir svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.karo .durum{position:absolute;top:8px;right:9px;font-size:10px;font-weight:700;color:var(--soluk)}
+.ayar-satir{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--cizgi);cursor:pointer}
+.ayar-satir:last-child{border-bottom:0}
+.ayar-satir .ik{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--r,#4a63ff) 16%,transparent);color:var(--r,#4a63ff);flex:0 0 36px}
+.ayar-satir .ic{flex:1;min-width:0}.ayar-satir .ic small{display:block;color:var(--soluk);font-size:12.5px}
+.anahtar{width:50px;height:30px;border-radius:15px;background:var(--cizgi);position:relative;flex:0 0 50px;transition:background .2s}
+.anahtar:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.anahtar.acik{background:var(--iyi)}.anahtar.acik:after{left:23px}
+.secenek{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:14px;margin:10px 0 0;border-radius:18px;border:1.5px solid var(--cizgi);background:var(--p2);cursor:pointer}
+.secenek .ic{flex:1}.secenek .ic b{display:block;font-size:16px}.secenek .ic small{display:block;color:var(--soluk);font-size:13px;line-height:1.35;margin-top:2px}
+.secenek .pil{font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px;margin-top:6px;display:inline-block;background:rgba(0,0,0,.25)}
+.secenek.secili{border-color:var(--r);background:color-mix(in srgb,var(--r) 12%,var(--p2))}
+.secenek .tik{width:24px;height:24px;border-radius:50%;border:2px solid var(--cizgi);flex:0 0 24px;display:grid;place-items:center}
+.secenek.secili .tik{border-color:var(--r);background:var(--r)}
+.secenek.secili .tik:after{content:"";width:8px;height:8px;border-radius:50%;background:#0f1430}
+.grup-satir{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;border:1px solid var(--cizgi);background:var(--p2);margin-top:8px;cursor:pointer}
+.grup-satir.aktif{border-color:var(--vurgu);background:color-mix(in srgb,var(--vurgu) 14%,var(--p2))}
+.grup-satir .ic{flex:1;min-width:0}.grup-satir .ic small{display:block;color:var(--soluk);font-size:12.5px}
+.secim{position:fixed;inset:0;z-index:60;background:rgba(5,8,22,.55);display:flex;align-items:flex-end;justify-content:center;padding:10px 10px calc(var(--alt) + 10px)}
+.secim .kutu2{width:100%;max-width:460px;display:flex;flex-direction:column;gap:8px}
+.secim .grup2{background:var(--p1);border:1px solid var(--cizgi);border-radius:18px;overflow:hidden}
+.secim .baslik2{padding:14px 16px;color:var(--soluk);font-size:13px;text-align:center;border-bottom:1px solid var(--cizgi)}
+.secim button{display:block;width:100%;min-height:54px;border:0;border-bottom:1px solid var(--cizgi);background:none;font-size:17px;font-weight:600;color:var(--mavi)}
+.secim .grup2 button:last-child{border-bottom:0}
+.secim button.tehlike{color:var(--tehlike)}
+.secim .vazgec{background:var(--p1);border:1px solid var(--cizgi);border-radius:18px;color:var(--yazi)}
+.mesaj.basili{transform:scale(.97);opacity:.8}
+.dugme svg,.grup-kart .dugmeler svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.grup-satir .grup-ikon svg,.grup-ikon svg{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -141,7 +189,8 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 <!-- 1. Katılım -->
 <section id="giris" class="ekran gizli">
  <div class="kutu">
-  <div style="font-size:44px;margin-top:20px">🏂</div>
+  <button class="dugme gizli" id="giris-geri" style="margin:0 0 6px">‹ Gruplarım</button>
+  <div class="ik-buyuk" style="margin-top:14px"><svg viewBox="0 0 24 24"><path d="M3 20l6-10 4 6 3-4 5 8z"/><path d="M14.5 6.5a2 2 0 1 0 0-.01"/></svg></div>
   <h1>Aksi Kayak</h1>
   <p class="alt">Kayarken grubundaki herkes birbirini haritada görür. Davet koduyla katıl ya da kendi grubunu kur.</p>
   <div class="kart">
@@ -167,55 +216,15 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
  </div>
 </section>
 
-<!-- 2. Kurulum adımları -->
+<!-- 2. Onay bekleme -->
 <section id="kurulum" class="ekran gizli">
- <div class="kutu">
+ <div class="kutu" style="text-align:center;padding-top:14vh">
+  <div class="ik-buyuk"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
   <h1>Merhaba <span id="k-ad"></span></h1>
-  <p class="alt">Telefon cebindeyken de konumun gitsin diye 4 kısa adım var. Bir kere yapman yeterli.</p>
-
-  <div class="kart adim" id="adim-indir"><div class="no">1</div><div class="ic">
-   <b>OwnTracks'i indir</b>
-   <span class="alt">Ücretsiz. Konumunu yalnız bu gruba gönderir, reklam ve hesap yok.</span><br>
-   <a class="dugme ana" id="ot-ios" target="_blank" rel="noopener" href="https://apps.apple.com/app/owntracks/id692424691"> App Store'dan indir</a>
-   <a class="dugme ana" id="ot-android" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=org.owntracks.android">▶ Google Play'den indir</a>
-   <br><button class="dugme" id="indirdim">İndirdim</button>
-   <p class="alt" id="ios-uygulama" style="margin:10px 0 0">iPhone'da OwnTracks yerine <a href="/Aksi/kayak-yukle/" style="color:var(--mavi)">Kayak uygulamasını</a> da kurabilirsin (cihazı kayıtlı telefonlar).</p>
-  </div></div>
-
-  <div class="kart adim" id="adim-onay"><div class="no">2</div><div class="ic">
-   <b>Onay</b>
-   <span class="alt" id="onay-metin"><span class="bekle"></span>Grup yöneticisinin onayı bekleniyor…</span>
-  </div></div>
-
-  <div class="kart adim" id="adim-bagla"><div class="no">3</div><div class="ic">
-   <b>OwnTracks'i bağla</b>
-   <span class="alt">Düğmeye dokun, OwnTracks açılıp ayarları kendisi alır. Konum izni sorulunca <b style="display:inline">“Her zaman izin ver”</b> seç.</span><br>
-   <a class="dugme ana" id="ot-bagla" href="#">OwnTracks'i bağla</a>
-   <div class="alt" id="bagla-not" style="margin-top:8px"></div>
-   <details id="elle" class="gizli" style="margin-top:10px"><summary class="alt" style="cursor:pointer">Elle kurulum</summary>
-    <p class="alt">OwnTracks → Ayarlar: <b style="display:inline">Mod: HTTP</b>, aşağıdaki adres; <b style="display:inline">Kimlik doğrulama</b> açık, kullanıcı ve şifre aşağıdakiler. Konum modu: <b style="display:inline">Move</b>.</p>
-    <div class="satir"><div class="ic"><small>Adres (URL)</small><code id="elle-url" style="word-break:break-all"></code></div><button class="dugme" data-kopyala="elle-url">Kopyala</button></div>
-    <div class="satir"><div class="ic"><small>Kullanıcı</small><code id="elle-kul"></code></div><button class="dugme" data-kopyala="elle-kul">Kopyala</button></div>
-    <div class="satir"><div class="ic"><small>Şifre</small><code id="elle-sif" style="word-break:break-all"></code></div><button class="dugme" data-kopyala="elle-sif">Kopyala</button></div>
-   </details>
-  </div></div>
-
-  <div class="kart adim gizli" id="adim-izin"><div class="no">3</div><div class="ic">
-   <b>Konum izni: “Her Zaman”</b>
-   <span class="alt" id="izin-metin"></span><br>
-   <button class="dugme ana" id="izin-ayarlar">Ayarları aç</button>
-   <button class="dugme" id="izin-bildirim">🔔 Bildirimlere izin ver</button>
-  </div></div>
-
-  <div class="kart adim" id="adim-ekle"><div class="no">4</div><div class="ic">
-   <b>Ana ekrana ekle ve bildirimleri aç</b>
-   <span class="alt" id="ekle-metin"></span><br>
-   <button class="dugme ana" id="ana-ekrana-ekle">📲 Ana ekrana ekle</button>
-   <button class="dugme" id="bildirim-ac">🔔 Bildirimleri aç</button>
-  </div></div>
-
-  <button class="dugme ana tam" id="haritaya-gec" disabled>Haritaya geç</button>
-  <p class="alt" style="text-align:center;margin-top:16px"><a href="#" id="kayit-sil" style="color:var(--soluk)">Bu cihazdaki kaydı sil</a></p>
+  <p class="alt" id="onay-metin">Grup yöneticisinin onayı bekleniyor…</p>
+  <p class="alt">Onaylanınca harita kendiliğinden açılır.</p>
+  <button class="dugme" id="gruplar-ac2">Gruplarım</button>
+  <p class="alt" style="margin-top:22px"><a href="#" id="kayit-sil" style="color:var(--soluk)">Bu gruptan çık</a></p>
  </div>
 </section>
 
@@ -223,24 +232,25 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 <section id="harita-ekran" class="gizli">
  <div id="harita"></div>
  <div class="ust-cubuk">
-  <div class="hap"><span>🏂</span><b id="grup-baslik">Kayak</b><span class="alt" id="kac-kisi"></span></div>
+  <button class="hap grup-hap" id="grup-ac"><span class="grup-ikon"><svg viewBox="0 0 24 24"><path d="M3 20l6-10 4 6 3-4 5 8z"/></svg></span><span class="grup-yazi"><b id="grup-baslik">Kayak</b><small id="kac-kisi"></small></span><svg class="ok" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
   <div class="bosluk"></div>
-  <div class="hap yuvarlak" id="menu-ac" title="Menü">☰</div>
+  <button class="hap yuvarlak" id="menu-ac" title="Menü" aria-label="Menü"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
  </div>
  <div id="serit" class="serit gizli"></div>
+ <div id="konusan" class="konusan gizli"></div>
  <div class="alt-cubuk">
   <button id="kisiler-ac"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg>Kişiler</button>
   <button id="sohbet-ac"><svg viewBox="0 0 24 24"><path d="M3 20l1.3-3.9A8.6 7.8 0 1 1 7.7 19L3 20"/></svg>Sohbet<b class="rozet-sayi gizli" id="okunmamis"></b></button>
-  <button id="bulusma-dugme"><svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="3"/><path d="M17.66 16.66 13.41 20.9a2 2 0 0 1-2.83 0l-4.24-4.24a8 8 0 1 1 11.32 0z"/></svg>Buluşalım</button>
-  <button id="gizle-dugme"></button>
+  <button id="bas-konus" aria-label="Bas konuş: basılı tut"><span class="pt"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span class="pt-yazi">Bas konuş</span></button>
+  <button id="takip-dugme"></button>
   <button id="acil-dugme" aria-label="Acil (2 saniye basılı tut)"><i></i><svg viewBox="0 0 24 24"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M18.5 4.5 18 5M2 12h1M12 2v1M4.93 4.93l.71.71M12 12v6"/></svg></button>
  </div>
  <button id="beni-ortala" title="Beni ortala" aria-label="Beni ortala"><svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
  <div id="sayfa" class="sayfa gizli"></div>
  <section id="sohbet" class="gizli">
-  <header><b>💬 Grup sohbeti</b><button class="dugme" id="telsiz-ac2" style="margin:0">📻 Telsiz</button><button class="dugme" id="sohbet-kapat" style="margin:0">Harita</button></header>
+  <header><b>Grup sohbeti</b><button class="dugme" id="sohbet-kapat" style="margin:0">Harita</button></header>
   <div id="mesajlar"></div>
-  <div class="alt" style="text-align:center;font-size:12px;padding:4px 0 0">Silmek için kendi mesajına dokun</div>
+  <div class="alt" style="text-align:center;font-size:12px;padding:4px 0 0">Silmek için mesajına basılı tut</div>
   <div class="hazir" id="hazir"></div>
   <div class="yaz">
    <button id="mesaj-konum" title="Konumumu ekle">📍</button>
@@ -249,16 +259,6 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
    <button class="gonder" id="mesaj-gonder">Gönder</button>
   </div>
   <div id="kayit-gosterge" class="gizli"><i></i><span id="kayit-sure">0:00</span> · bırakınca gider</div>
- </section>
- <section id="telsiz" class="gizli">
-  <header><b>📻 Telsiz</b><span id="t-durum" class="alt" style="font-size:13px"></span><button class="dugme" id="telsiz-kapat" style="margin:0">Harita</button></header>
-  <div id="t-kanal"></div>
-  <div id="t-orta">
-   <div id="t-konusan"></div>
-   <button id="t-bas">BAS KONUŞ<small>basılı tut · bırakınca gider</small></button>
-   <div class="alt" style="font-size:13px;text-align:center;max-width:300px">Gelen sesler kendiliğinden çalar. Yalnız telsiz açık olanlar duyar; sesler kaydedilmez.</div>
-  </div>
-  <div id="t-gecmis"></div>
  </section>
 </section>
 
@@ -320,15 +320,10 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
  </div>
 </section>
 
-<div id="ekle-balon" class="gizli" role="dialog" aria-label="Ana ekrana ekle">
- <button class="kapat" aria-label="Kapat">✕</button>
- 📲 <b>Ana ekrana ekle</b> ki uygulama gibi açılsın:<br>
- Alttaki <b>⋯</b> ya da <b>≡</b> menüsü → <b>Paylaş ⬆︎</b> → <b>Ana Ekrana Ekle</b> → <b>Ekle</b>
- <span class="ok">⬇︎</span>
-</div>
 <div id="bildirim-kutu" class="gizli"></div>
+<div id="secim" class="secim gizli"></div>
 <script src="kutuphane/pmtiles.js"></script>
 <script src="kutuphane/basemaps.js"></script>
-<script type="module" src="uygulama.js?v=23"></script>
+<script type="module" src="uygulama.js?v=24"></script>
 </body>
 </html>
