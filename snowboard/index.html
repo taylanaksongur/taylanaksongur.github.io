@@ -89,10 +89,21 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 body.misafir .alt-cubuk,body.misafir #menu-ac{display:none}
 #misafir-katil{display:none}
 body.misafir #misafir-katil{display:flex;position:absolute;left:16px;right:16px;bottom:calc(var(--alt) + 22px);z-index:6;align-items:center;justify-content:center;min-height:56px;border:0;border-radius:18px;background:var(--vurgu);color:#fff;font-weight:700;font-size:18px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
-#acilis{position:fixed;inset:0;z-index:100;background:var(--zemin);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s}
-#acilis img{width:min(58vw,260px);height:min(58vw,260px);border-radius:22%;box-shadow:0 10px 30px rgba(0,0,0,.45)}
-#acilis b{font-size:34px;margin-top:6px;letter-spacing:.5px}
-#acilis.bitti{opacity:0;pointer-events:none}
+#acilis{position:fixed;inset:0;z-index:100;overflow:hidden;background:#e9eef5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .5s,transform .5s}
+#acilis::before{content:"";position:absolute;inset:-12%;background:url(icon-512.png) 50% 92%/260% auto no-repeat,#e9eef5;filter:blur(34px) saturate(70%) brightness(1.08);transform:scale(1.15);animation:acilis-zem 2.4s ease-out both}
+#acilis::after{content:"";position:absolute;inset:0;background:radial-gradient(70% 50% at 50% 42%,rgba(255,255,255,.35),rgba(255,255,255,.08) 70%),linear-gradient(rgba(255,255,255,.18),rgba(180,190,205,.18))}
+#acilis>*{position:relative;z-index:1}
+#acilis .cerceve{position:relative;padding:12px;border-radius:26%;background:linear-gradient(160deg,rgba(255,255,255,.55),rgba(255,255,255,.18));-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:1px solid rgba(255,255,255,.8);box-shadow:inset 0 1.5px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.4),0 24px 60px rgba(30,40,70,.35);animation:acilis-gir .7s cubic-bezier(.2,.9,.3,1.2) both}
+#acilis img{display:block;width:min(74vw,330px);height:min(74vw,330px);border-radius:22%;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#acilis .parilti{position:absolute;inset:12px;border-radius:22%;overflow:hidden;pointer-events:none}
+#acilis .parilti::before{content:"";position:absolute;top:-20%;bottom:-20%;width:45%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:acilis-parla 1.1s .45s ease-in-out both}
+#acilis b{font:700 40px/1 system-ui,-apple-system,sans-serif;letter-spacing:.5px;color:#0f1430;text-shadow:0 1px 0 rgba(255,255,255,.7),0 2px 14px rgba(255,255,255,.6);animation:acilis-yazi .6s .25s ease-out both}
+#acilis.bitti{opacity:0;transform:scale(1.06);pointer-events:none}
+@keyframes acilis-gir{from{opacity:0;transform:scale(.82) translateY(14px)}to{opacity:1;transform:none}}
+@keyframes acilis-parla{to{left:120%}}
+@keyframes acilis-yazi{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes acilis-zem{from{transform:scale(1.35)}to{transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){#acilis *,#acilis::before,#acilis .parilti::before{animation:none!important}}
 #beni-ortala{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 120px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);font-size:24px;display:grid;place-items:center;cursor:pointer}
 .rozet-sayi{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;background:var(--tehlike);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 #sohbet{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
@@ -224,8 +235,8 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local],
 </style>
 </head>
 <body>
-<div id="acilis"><img src="icon-512.png" alt=""><b>Snowbud</b></div>
-<script>setTimeout(function(){var a=document.getElementById('acilis');a.classList.add('bitti');setTimeout(function(){a.remove()},500)},900)</script>
+<div id="acilis"><div class="cerceve"><img src="icon-512.png" alt=""><i class="parilti"></i></div><b>Snowbud</b></div>
+<script>setTimeout(function(){var a=document.getElementById('acilis');a.classList.add('bitti');setTimeout(function(){a.remove()},550)},1600)</script>
 
 <!-- 1. Katılım -->
 <section id="giris" class="ekran gizli">
