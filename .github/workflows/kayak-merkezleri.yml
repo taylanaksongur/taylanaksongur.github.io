@@ -1,0 +1,57 @@
+name: Kayak merkezleri offline haritaları (Türkiye)
+# OSM'den Türkiye'deki tüm pist/liftleri bulur, merkezlere ayırır; her merkez için
+# vektör harita kesiti (PMTiles) ve pist dosyası üretir: snowboard/harita/merkezler/
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 1 * *'   # ayda bir yenile
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kayak-merkezleri.yml', '.github/scripts/kayak_merkezleri.py']
+permissions:
+  contents: write
+concurrency: kayak-merkezleri
+jobs:
+  merkezler:
+    runs-on: ubuntu-latest
+    env:
+      HEDEF: snowboard/harita/merkezler
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: pmtiles aracı
+        run: |
+          gh release download -R protomaps/go-pmtiles --pattern '*Linux_x86_64.tar.gz' -O pm.tgz
+          tar xzf pm.tgz pmtiles && sudo mv pmtiles /usr/local/bin/
+      - name: Pistler ve liftler (OSM Overpass, Türkiye)
+        run: |
+          Q='[out:json][timeout:240];area["ISO3166-1"="TR"][admin_level=2]->.tr;(way["piste:type"="downhill"](area.tr);relation["piste:type"="downhill"](area.tr);way["aerialway"](area.tr);way["landuse"="winter_sports"](area.tr););out geom;'
+          for u in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter; do
+            curl -sf --retry 2 -m 300 -A "aksi-snowboard/1.0 (aksi.systems)" --data-urlencode "data=$Q" $u -o osm.json && break
+          done
+          ls -la osm.json
+          python3 .github/scripts/kayak_merkezleri.py
+      - name: Harita kesitleri
+        run: |
+          for i in $(seq 0 10); do
+            D=$(date -u -d "-$i day" +%Y%m%d)
+            if curl -sfI "https://build.protomaps.com/$D.pmtiles" >/dev/null; then echo "yapı: $D"; break; fi
+          done
+          while read ID BBOX; do
+            pmtiles extract "https://build.protomaps.com/$D.pmtiles" $HEDEF/$ID.pmtiles --bbox=$BBOX --maxzoom=15 >/dev/null 2>&1 || pmtiles extract "https://build.protomaps.com/$D.pmtiles" $HEDEF/$ID.pmtiles --bbox=$BBOX --maxzoom=15
+          done < kesitler.txt
+          python3 - <<'PY'
+          import json, os
+          H = os.environ['HEDEF']
+          m = json.load(open('merkezler-taslak.json'))
+          for x in m: x['boyut'] = os.path.getsize(f"{H}/{x['id']}.pmtiles") + os.path.getsize(f"{H}/{x['id']}.geojson")
+          json.dump(m, open('snowboard/harita/merkezler.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+          print(sum(x['boyut'] for x in m) // 1024, 'KB toplam')
+          PY
+          ls -la $HEDEF
+      - name: Depoya yaz
+        run: |
+          git config user.name "aksi-harita"; git config user.email "actions@users.noreply.github.com"
+          git add snowboard/harita/merkezler snowboard/harita/merkezler.json
+          git commit -m "Snowboard: Türkiye kayak merkezleri offline haritaları" || { echo "değişiklik yok"; exit 0; }
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
