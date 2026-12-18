@@ -232,6 +232,35 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local],
 .serit.bilgi{background:linear-gradient(160deg,rgba(74,99,255,.5),rgba(40,50,110,.45));-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);border-color:rgba(255,255,255,.28);box-shadow:var(--cam-golge)}
 .serit.acil,#kayit-gosterge{background:linear-gradient(160deg,rgba(255,107,129,.62),rgba(120,20,45,.55));-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);border-color:rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(0,0,0,.35)}
 .ik-buyuk{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border-color:var(--ic-kenar);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 28px rgba(0,0,0,.3)}
+/* ---- kayıt oturumu ekranı ---- */
+#oturum{position:absolute;inset:0;z-index:11;overflow:auto;padding:calc(var(--ust) + 10px) 14px calc(var(--alt) + 20px);background:rgba(10,14,36,.6);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%)}
+#oturum .bas{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+#oturum .bas small{display:block;color:#ff8a9b;font-weight:700;font-size:12px;letter-spacing:.5px}
+#oturum .bas small i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6b81;margin-right:6px;animation:nabiz 1.2s infinite}
+#oturum .bas h2{margin:0;font-size:30px;line-height:1.05}
+#oturum .geri{width:46px;height:46px;border-radius:50%;flex:0 0 46px;display:grid;place-items:center;font-size:22px}
+#oturum .sekme{display:flex;gap:6px;padding:4px;border-radius:18px;margin-bottom:12px}
+#oturum .sekme button{flex:1;min-height:44px;border-radius:14px;border:0;background:none;color:var(--yazi);font-weight:700;font-size:15px}
+#oturum .sekme button.secili{background:linear-gradient(160deg,rgba(120,140,255,.95),rgba(74,99,255,.78));box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+#oturum .buyuk{border-radius:24px;padding:18px 20px;margin:0 0 12px;background:linear-gradient(150deg,rgba(74,99,255,.45),rgba(20,26,70,.5) 70%);border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 12px 30px rgba(0,0,0,.3)}
+#oturum .buyuk small{color:var(--sari);font-weight:700;font-size:12px;letter-spacing:.5px}
+#oturum .buyuk b{display:block;font:700 64px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:-2px;margin:6px 0}
+#oturum .izgara{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#oturum .izgara .kart{margin:0;padding:14px 10px;text-align:center;border-radius:20px}
+#oturum .izgara .kart b{display:block;font:700 34px/1.05 "IBM Plex Mono",ui-monospace,monospace}
+#oturum .izgara .kart b em{font:600 14px system-ui;font-style:normal;margin-left:3px;color:var(--soluk)}
+#oturum .izgara .kart small{color:var(--soluk)}
+#oturum .bitir{width:100%;min-height:58px;margin-top:16px;font-size:18px;letter-spacing:1px}
+#oturum-hap{position:absolute;top:calc(var(--ust) + 64px);left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:20px;color:#fff;font-weight:700;background:linear-gradient(160deg,rgba(255,107,129,.75),rgba(140,30,60,.6));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 8px 20px rgba(0,0,0,.35);cursor:pointer}
+#oturum-hap i{width:8px;height:8px;border-radius:50%;background:#fff;animation:nabiz 1.2s infinite}
+#oturum-hap b{font-family:"IBM Plex Mono",ui-monospace,monospace}
+#ot-onay{position:absolute;inset:0;z-index:14;display:flex;align-items:flex-end;background:rgba(5,8,22,.45)}
+#ot-onay .ic{width:100%;border-radius:26px 26px 0 0;padding:20px 18px calc(var(--alt) + 18px);background:var(--cam);-webkit-backdrop-filter:var(--cam-bulanik);backdrop-filter:var(--cam-bulanik);border-top:1px solid var(--cam-kenar);box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+#ot-onay h3{margin:4px 0 14px;font-size:26px}
+#ot-ozet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+#ot-ozet div{padding:10px;border-radius:16px;background:var(--ic);border:1px solid var(--ic-kenar);box-shadow:var(--ic-golge)}
+#ot-ozet b{display:block;font:700 18px "IBM Plex Mono",ui-monospace,monospace}
+#ot-ozet small{color:var(--soluk)}
 </style>
 </head>
 <body>
@@ -290,6 +319,23 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local],
 
 <!-- 3. Harita -->
 <section id="harita-ekran" class="gizli">
+ <button id="oturum-hap" class="gizli" aria-label="Kayıt oturumunu aç"><i></i>Kayıt <b>0:00:00</b></button>
+ <div id="ot-onay" class="gizli"><div class="ic"><small style="color:#ff8a9b;font-weight:700;letter-spacing:.5px">KAYIŞ KAYDI</small><h3>Kayıt bitsin mi?</h3><div id="ot-ozet"></div><button class="dugme ana tam" id="ot-kaydet" style="width:100%;min-height:54px">Bitir ve kaydet</button><button class="dugme tam" id="ot-devam" style="width:100%;min-height:50px;margin-top:8px">Devam et</button></div></div>
+ <div id="oturum" class="gizli">
+  <div class="bas"><button class="dugme geri" id="ot-geri" aria-label="Haritaya dön">‹</button><div><small><i></i>KAYIT SÜRÜYOR</small><h2>Kayış kaydı</h2></div></div>
+  <div class="sekme kart"><button class="secili">Rakamlar</button><button id="ot-harita">Harita</button></div>
+  <div class="buyuk"><small>GEÇEN SÜRE</small><b id="ot-sure">0:00:00</b><span class="alt" id="ot-bas"></span></div>
+  <div class="izgara">
+   <div class="kart"><b><span id="ot-hiz">0</span><em>km/sa</em></b><small>anlık hız</small></div>
+   <div class="kart"><b id="ot-mesafe">0</b><small>kayılan mesafe</small></div>
+   <div class="kart"><b><span id="ot-dikey">0</span><em>m</em></b><small>dikey iniş</small></div>
+   <div class="kart"><b id="ot-lift">0</b><small>lift binişi</small></div>
+   <div class="kart"><b id="ot-inis">0</b><small>iniş</small></div>
+   <div class="kart"><b><span id="ot-maks">0</span><em>km/sa</em></b><small>en yüksek hız</small></div>
+  </div>
+  <button class="dugme ana bitir" id="ot-bitir">BİTİR</button>
+  <p class="alt" style="text-align:center;font-size:13px">Rakamlar yaklaşık 20 saniyede bir yenilenir.</p>
+ </div>
  <div id="harita"></div>
  <div class="ust-cubuk">
   <button class="hap grup-hap" id="grup-ac"><span class="grup-ikon"><svg viewBox="0 0 24 24"><path d="M3 20l6-10 4 6 3-4 5 8z"/></svg></span><span class="grup-yazi"><b id="grup-baslik">Kayak</b><small id="kac-kisi"></small></span><svg class="ok" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>

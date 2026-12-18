@@ -713,6 +713,8 @@ async function takipSec(mod) {
     if (UYGULAMA) yerel({ tur: 'takip', mod });
     benGizli = null; gizliUygula(mod === 'gizli'); webKonumDurdur(); webKonumBaslat();
     bildir({ kayit: 'Kayıt açık: kayarken sık konum alınıyor.', guvenli: 'Güvenli takip: seyrek konum, pil dostu.', gizli: 'Gizlendin: GPS kapalı, kimse seni görmüyor.' }[mod], 3200);
+    if (mod === 'kayit' && eski !== 'kayit') oturumBaslat();
+    else if (mod !== 'kayit' && oturumAl()) oturumTemizle();
     yenile();
   } catch (e) { benTakip = eski; takipCiz(); bildir(e.message, 3500); }
 }
@@ -1110,6 +1112,7 @@ $('#menu-ac').onclick = () => {
 $('#grup-ac').onclick = () => { if (kimlik) gruplarSayfa(); else location.hash = '#giris'; };
 $('#misafir-katil').onclick = () => { location.hash = '#giris'; };
 $('#uydu-dugme').onclick = () => uyduAyarla(!uyduAcik);
+setTimeout(() => { if (oturumAl() && benTakip === 'kayit') oturumHapGuncelle(); else if (oturumAl() && benTakip !== 'kayit') ls.sil('kayak-oturum'); }, 0);
 uyduAyarla(uyduAcik);
 
 function gruplarSayfa() {
@@ -1342,6 +1345,63 @@ $('#y-bitir').onclick = () => confirm('Takip şimdi bitsin mi? Telefonlar sessiz
 $('#y-baslat').onclick = () => yIslem('/y/ayar', { bitti: false }, 'Takip açık');
 $('#y-bildirim').onclick = () => bildirimAc(true);
 $('#y-sifirla').onclick = () => { const v = prompt('Herkes ve tüm veriler silinecek. Onay için SİL yaz:'); if (v === 'SİL') yIslem('/y/sifirla', { onay: 'SİL' }, 'Silindi'); };
+
+// ---------------- kayıt oturumu (Kayıt modunda canlı rakamlar: süre, hız, mesafe, dikey iniş, lift) ----------------
+const oturumAl = () => { const o = ls.al('kayak-oturum'); return o && kimlik && o.id === kimlik.id ? o : null; };
+let oturumZaman = null, oturumVeri = null;
+const ikiHane = (n) => String(n).padStart(2, '0');
+const gecen = (bas) => { const t = Math.max(0, Math.floor(Date.now() / 1000) - bas); return Math.floor(t / 3600) + ':' + ikiHane(Math.floor(t / 60) % 60) + ':' + ikiHane(t % 60); };
+function oturumBaslat() { if (!kimlik) return; ls.koy('kayak-oturum', { id: kimlik.id, bas: Math.floor(Date.now() / 1000) }); oturumVeri = null; oturumAc(); }
+function oturumTemizle() { ls.sil('kayak-oturum'); oturumVeri = null; oturumKapat(); $('#oturum-hap').classList.add('gizli'); }
+function oturumKapat() { $('#oturum').classList.add('gizli'); clearInterval(oturumZaman); oturumZaman = null; oturumHapGuncelle(); }
+function oturumHapGuncelle() {
+  const o = oturumAl(), h = $('#oturum-hap');
+  if (!o || !$('#oturum').classList.contains('gizli')) { h.classList.add('gizli'); return; }
+  h.classList.remove('gizli'); h.querySelector('b').textContent = gecen(o.bas);
+}
+setInterval(() => { if (oturumAl() && $('#oturum').classList.contains('gizli')) oturumHapGuncelle(); }, 1000);
+async function oturumVeriAl() {
+  const o = oturumAl(); if (!o) return;
+  try { oturumVeri = (await api('/gun?id=' + encodeURIComponent(o.id) + '&bas=' + o.bas)).ozet; } catch { }
+  oturumCiz();
+}
+function oturumAc() {
+  const o = oturumAl(); if (!o) return;
+  $('#oturum').classList.remove('gizli'); $('#oturum-hap').classList.add('gizli');
+  $('#ot-bas').textContent = 'başlangıç ' + saatYaz(o.bas);
+  oturumCiz(); oturumVeriAl();
+  clearInterval(oturumZaman);
+  let say = 0;
+  oturumZaman = setInterval(() => { $('#ot-sure').textContent = gecen(o.bas); if (++say % 20 === 0) oturumVeriAl(); }, 1000);
+}
+function oturumCiz() {
+  const o = oturumAl(); if (!o) return;
+  const v = oturumVeri || {};
+  const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
+  const hiz = ben && ben.son && ben.son.vel != null && Date.now() / 1000 - ben.son.tst < 90 ? Math.round(ben.son.vel) : 0;
+  $('#ot-sure').textContent = gecen(o.bas);
+  const d = { hiz, mesafe: v.mesafe ? kmYaz(v.mesafe).replace(' ', '\u202f') : '0', dikey: v.dikey != null ? v.dikey : '–', lift: v.lift || 0, inis: v.inis || 0, maks: v.maks || 0 };
+  $('#ot-hiz').textContent = d.hiz; $('#ot-mesafe').textContent = d.mesafe; $('#ot-dikey').textContent = d.dikey;
+  $('#ot-lift').textContent = d.lift; $('#ot-inis').textContent = d.inis; $('#ot-maks').textContent = d.maks;
+  return d;
+}
+$('#ot-geri').onclick = oturumKapat;
+$('#ot-harita').onclick = oturumKapat;
+$('#oturum-hap').onclick = oturumAc;
+$('#ot-bitir').onclick = async () => {
+  await oturumVeriAl();
+  const o = oturumAl(); if (!o) return;
+  const v = oturumVeri || {};
+  $('#ot-ozet').innerHTML = `<div><b>${gecen(o.bas)}</b><small>süre</small></div><div><b>${v.mesafe ? esc(kmYaz(v.mesafe)) : '0 m'}</b><small>mesafe</small></div><div><b>${v.dikey != null ? v.dikey + ' m' : '–'}</b><small>dikey iniş</small></div>`;
+  $('#ot-onay').classList.remove('gizli');
+};
+$('#ot-devam').onclick = () => $('#ot-onay').classList.add('gizli');
+$('#ot-kaydet').onclick = async () => {
+  $('#ot-onay').classList.add('gizli');
+  const o = oturumAl();
+  await takipSec('guvenli');   // kayıt kapanır, güvenli takibe döner (oturum da temizlenir)
+  if (o) gunSayfa(o.id);       // kaydedilen kayış gün özetinde
+};
 
 // ---------------- başlangıç ----------------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
