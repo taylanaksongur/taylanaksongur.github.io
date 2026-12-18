@@ -91,7 +91,20 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 @keyframes balon{50%{transform:translateY(-5px)}}
 #beni-ortala{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 120px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);font-size:24px;display:grid;place-items:center;cursor:pointer}
 .rozet-sayi{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;background:var(--tehlike);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
-#sohbet{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
+#sohbet,#telsiz{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
+#telsiz{z-index:13}
+#telsiz header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--cizgi)}
+#telsiz header b{flex:1;font-size:18px}
+#t-kanal{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;min-height:44px}
+#t-kanal span{display:inline-flex;align-items:center;gap:6px;background:var(--p2,#20295a);border:1px solid var(--cizgi);border-radius:999px;padding:4px 10px 4px 4px;font-size:13px}
+#t-kanal i{width:22px;height:22px;border-radius:50%;display:inline-block}
+#t-orta{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:10px}
+#t-konusan{min-height:28px;font:600 17px Sora,sans-serif;text-align:center}
+#t-bas{width:min(62vw,250px);aspect-ratio:1;border-radius:50%;border:3px solid var(--vurgu);background:radial-gradient(circle at 50% 40%,#2a3680,#181f45);color:var(--yazi);font:700 22px Sora,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 0 0 0 rgba(74,99,255,.5);transition:transform .1s}
+#t-bas.kayit{background:radial-gradient(circle at 50% 40%,#ff8a9b,#c8384f);border-color:#ff6b81;transform:scale(.96);box-shadow:0 0 0 14px rgba(255,107,129,.18)}
+#t-bas.mesgul{opacity:.5}
+#t-bas small{display:block;font:500 13px 'IBM Plex Sans',sans-serif;opacity:.8;margin-top:6px}
+#t-gecmis{max-height:32vh;overflow:auto;padding:0 12px calc(12px + env(safe-area-inset-bottom))}
 #sohbet header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--cizgi)}
 #sohbet header b{flex:1;font-size:18px}
 #mesajlar{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch}
@@ -225,7 +238,7 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
  <button id="beni-ortala" title="Beni ortala" aria-label="Beni ortala"><svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
  <div id="sayfa" class="sayfa gizli"></div>
  <section id="sohbet" class="gizli">
-  <header><b>💬 Grup sohbeti</b><button class="dugme" id="sohbet-kapat" style="margin:0">Harita</button></header>
+  <header><b>💬 Grup sohbeti</b><button class="dugme" id="telsiz-ac2" style="margin:0">📻 Telsiz</button><button class="dugme" id="sohbet-kapat" style="margin:0">Harita</button></header>
   <div id="mesajlar"></div>
   <div class="alt" style="text-align:center;font-size:12px;padding:4px 0 0">Silmek için kendi mesajına dokun</div>
   <div class="hazir" id="hazir"></div>
@@ -236,6 +249,16 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
    <button class="gonder" id="mesaj-gonder">Gönder</button>
   </div>
   <div id="kayit-gosterge" class="gizli"><i></i><span id="kayit-sure">0:00</span> · bırakınca gider</div>
+ </section>
+ <section id="telsiz" class="gizli">
+  <header><b>📻 Telsiz</b><span id="t-durum" class="alt" style="font-size:13px"></span><button class="dugme" id="telsiz-kapat" style="margin:0">Harita</button></header>
+  <div id="t-kanal"></div>
+  <div id="t-orta">
+   <div id="t-konusan"></div>
+   <button id="t-bas">BAS KONUŞ<small>basılı tut · bırakınca gider</small></button>
+   <div class="alt" style="font-size:13px;text-align:center;max-width:300px">Gelen sesler kendiliğinden çalar. Yalnız telsiz açık olanlar duyar; sesler kaydedilmez.</div>
+  </div>
+  <div id="t-gecmis"></div>
  </section>
 </section>
 
@@ -306,6 +329,6 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 <div id="bildirim-kutu" class="gizli"></div>
 <script src="kutuphane/pmtiles.js"></script>
 <script src="kutuphane/basemaps.js"></script>
-<script type="module" src="uygulama.js?v=21"></script>
+<script type="module" src="uygulama.js?v=22"></script>
 </body>
 </html>

@@ -711,6 +711,94 @@ async function sesCal(b) {
   d.addEventListener('contextmenu', (e) => e.preventDefault());
 })();
 
+// ---- telsiz: canlı bas-konuş (WebSocket). Açıkken gelen sesler sırayla kendiliğinden çalar. ----
+const telsiz = { ws: null, acik: false, kuyruk: [], caliyor: false, baslik: null, kilit: null, deneme: 0, ping: null, gecmis: [] };
+function telsizBaglan() {
+  if (!telsiz.acik || (telsiz.ws && telsiz.ws.readyState <= 1)) return;
+  $('#t-durum').textContent = 'bağlanıyor…';
+  const ws = new WebSocket(TABAN().replace(/^http/, 'ws') + '/telsiz?k=' + encodeURIComponent(kimlik.id + ':' + kimlik.anahtar));
+  ws.binaryType = 'arraybuffer'; telsiz.ws = ws;
+  ws.onopen = () => { telsiz.deneme = 0; $('#t-durum').textContent = '● bağlı'; $('#t-durum').style.color = 'var(--iyi)'; clearInterval(telsiz.ping); telsiz.ping = setInterval(() => { try { ws.send('{"tur":"ping"}'); } catch { } }, 25000); };
+  ws.onclose = () => {
+    clearInterval(telsiz.ping); $('#t-durum').textContent = 'bağlantı yok'; $('#t-durum').style.color = 'var(--tehlike)';
+    if (telsiz.acik) setTimeout(telsizBaglan, Math.min(15000, 1000 * 2 ** telsiz.deneme++));
+  };
+  ws.onmessage = (e) => {
+    if (typeof e.data !== 'string') { if (telsiz.baslik) { telsizCalKuyruk(telsiz.baslik, e.data); telsiz.baslik = null; } return; }
+    let g; try { g = JSON.parse(e.data); } catch { return; }
+    if (g.tur === 'kanal') $('#t-kanal').innerHTML = g.kisiler.map((k) => `<span><i style="background:${k.renk}"></i>${esc(k.id === kimlik.id ? k.ad + ' (sen)' : k.ad)}</span>`).join('') || '<span class="alt">Kanalda kimse yok</span>';
+    else if (g.tur === 'basladi') { $('#t-konusan').innerHTML = `<span style="color:${g.renk}">●</span> ${esc(g.ad)} konuşuyor…`; $('#t-bas').classList.add('mesgul'); }
+    else if (g.tur === 'birakti') { $('#t-konusan').textContent = ''; $('#t-bas').classList.remove('mesgul'); }
+    else if (g.tur === 'ses') telsiz.baslik = g;
+  };
+}
+function telsizCalKuyruk(b, veri) {
+  const url = URL.createObjectURL(new Blob([veri], { type: b.mime.split(';')[0] }));
+  telsiz.gecmis.unshift({ ad: b.ad, renk: b.renk, zaman: b.zaman, url, sure: b.sure }); telsiz.gecmis = telsiz.gecmis.slice(0, 12);
+  telsizGecmisCiz();
+  telsiz.kuyruk.push({ b, url }); if (!telsiz.caliyor) telsizCal();
+}
+function telsizCal() {
+  const s = telsiz.kuyruk.shift(); if (!s) { telsiz.caliyor = false; $('#t-konusan').textContent = ''; $('#t-bas').classList.remove('mesgul'); return; }
+  telsiz.caliyor = true;
+  $('#t-konusan').innerHTML = `<span style="color:${s.b.renk}">🔊</span> ${esc(s.b.ad)}`;
+  const a = new Audio(s.url); a.onended = a.onerror = () => telsizCal();
+  a.play().catch(() => { bildir('🔊 Ses çalmak için ekrana bir kez dokun', 3000); telsiz.caliyor = false; telsiz.kuyruk.unshift(s); document.addEventListener('pointerdown', () => { if (!telsiz.caliyor) telsizCal(); }, { once: true }); });
+}
+function telsizGecmisCiz() {
+  $('#t-gecmis').innerHTML = telsiz.gecmis.map((x, i) => `<div class="satir" data-tg="${i}" style="cursor:pointer"><div class="renk" style="background:${x.renk}"></div><div class="ic"><b>${esc(x.ad)}</b><small>${new Date(x.zaman).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · ${Math.round(x.sure / 1000)} sn</small></div><span>▶︎</span></div>`).join('');
+  document.querySelectorAll('#t-gecmis [data-tg]').forEach((el) => el.onclick = () => new Audio(telsiz.gecmis[+el.dataset.tg].url).play());
+}
+async function telsizAc() {
+  if (!kimlik) return;
+  telsiz.acik = true; $('#telsiz').classList.remove('gizli'); telsizBaglan();
+  try { telsiz.kilit = await navigator.wakeLock.request('screen'); } catch { }
+}
+function telsizKapat() {
+  telsiz.acik = false; $('#telsiz').classList.add('gizli');
+  try { telsiz.ws && telsiz.ws.close(); } catch { } telsiz.ws = null;
+  try { telsiz.kilit && telsiz.kilit.release(); } catch { } telsiz.kilit = null;
+}
+document.addEventListener('visibilitychange', () => {
+  if (!telsiz.acik) return;
+  if (document.hidden) { try { telsiz.ws && telsiz.ws.close(); } catch { } }
+  else { telsizBaglan(); navigator.wakeLock && navigator.wakeLock.request('screen').then((k) => telsiz.kilit = k).catch(() => { }); }
+});
+$('#telsiz-kapat').onclick = telsizKapat;
+$('#telsiz-ac2').onclick = telsizAc;
+(() => {
+  const d = $('#t-bas');
+  let kayitci = null, akis = null, parcalar = [], t0 = 0, basili = false, zaman = null;
+  const TURLER = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'];
+  const yaz = (m) => { try { telsiz.ws.send(m); } catch { } };
+  const bitir = () => { clearInterval(zaman); d.classList.remove('kayit'); d.firstChild.textContent = 'BAS KONUŞ'; if (akis) akis.getTracks().forEach((t) => t.stop()); akis = null; };
+  d.addEventListener('pointerdown', async (e) => {
+    e.preventDefault(); basili = true;
+    try { d.setPointerCapture(e.pointerId); } catch { }
+    if (!telsiz.ws || telsiz.ws.readyState !== 1) { bildir('Telsiz bağlı değil', 2500); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { bildir('Bu telefonda ses kaydı desteklenmiyor', 4000); return; }
+    try { akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+    catch { bildir('Mikrofon izni gerekli', 4000); return; }
+    if (!basili) { bitir(); bildir('İzin verildi. Şimdi basılı tutup konuş.', 3000); return; }
+    parcalar = []; const tt = (window.MediaRecorder && TURLER.find((t) => MediaRecorder.isTypeSupported(t))) || '';
+    kayitci = new MediaRecorder(akis, Object.assign({ audioBitsPerSecond: 32000 }, tt ? { mimeType: tt } : {}));
+    kayitci.ondataavailable = (ev) => { if (ev.data && ev.data.size) parcalar.push(ev.data); };
+    kayitci.onstop = async () => {
+      const sure = Date.now() - t0, mime = (kayitci && kayitci.mimeType) || 'audio/mp4'; kayitci = null; bitir();
+      yaz('{"tur":"birakti"}');
+      if (sure < 600) return;
+      const blob = new Blob(parcalar, { type: mime.split(';')[0] });
+      yaz(JSON.stringify({ tur: 'ses', mime: blob.type, sure })); yaz(await blob.arrayBuffer());
+    };
+    kayitci.start(); t0 = Date.now(); d.classList.add('kayit'); d.firstChild.textContent = '● KONUŞ'; if (navigator.vibrate) navigator.vibrate(40);
+    yaz('{"tur":"basladi"}');
+    zaman = setInterval(() => { if (Date.now() - t0 >= 15000) birak(); }, 200);
+  });
+  const birak = () => { basili = false; if (kayitci && kayitci.state === 'recording') kayitci.stop(); };
+  ['pointerup', 'pointercancel'].forEach((ev) => d.addEventListener(ev, birak));
+  d.addEventListener('contextmenu', (e) => e.preventDefault());
+})();
+
 $('#sohbet-ac').onclick = sohbetAc;
 $('#sohbet-kapat').onclick = sohbetKapat;
 $('#mesaj-gonder').onclick = () => mesajGonder($('#mesaj-metin').value);
@@ -768,6 +856,7 @@ $('#menu-ac').onclick = () => {
   const yon = !!yMod();
   sayfaAc(`<b>Menü</b>${kimlik && kimlik.grup ? `<p class="alt" style="margin:6px 0">Grup: <b>${esc((veri && veri.grup && veri.grup.ad) || kimlik.grupAd || '')}</b> · kod <b style="letter-spacing:2px">${esc(kimlik.grup)}</b></p>` : ''}
     <button class="dugme tam" data-a="davet">📨 Arkadaş davet et</button>
+    <button class="dugme tam" data-a="telsiz">📻 Telsiz (canlı bas-konuş)</button>
     <button class="dugme tam" data-a="gun">📊 Gün özetim</button>
     <button class="dugme tam" data-a="karsilastir">🏆 Arkadaşlarla karşılaştır</button>
     <button class="dugme tam" data-a="merkezler">🏔 Kayak merkezleri (offline harita)</button>
@@ -783,6 +872,7 @@ $('#menu-ac').onclick = () => {
   s.querySelector('[data-a=davet]').onclick = () => paylas('katil');
   s.querySelector('[data-a=merkezler]').onclick = () => merkezSayfa();
   s.querySelector('[data-a=gun]').onclick = () => gunSayfa(kimlik.id);
+  s.querySelector('[data-a=telsiz]').onclick = () => { s.classList.add('gizli'); telsizAc(); };
   const dm = s.querySelector('[data-a=dusme]'); if (dm) dm.onclick = () => { uygulamaDurum.dusme = !uygulamaDurum.dusme; yerel({ tur: 'dusme', acik: uygulamaDurum.dusme }); $('#menu-ac').click(); };
   const dd = s.querySelector('[data-a=dusme-dene]'); if (dd) dd.onclick = () => { s.classList.add('gizli'); yerel({ tur: 'dusmeDene' }); };
   s.querySelector('[data-a=karsilastir]').onclick = () => karsilastirSayfa();
