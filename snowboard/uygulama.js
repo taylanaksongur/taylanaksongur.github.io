@@ -112,11 +112,21 @@ $('#katil').onclick = async () => {
   if (!/^[A-Z0-9]{6}$/.test(kod)) { $('#giris-hata').textContent = 'Davet kodunu yaz (6 karakter).'; return; }
   if (ad.length < 2) { $('#giris-hata').textContent = 'Adını yaz.'; return; }
   $('#katil').disabled = true;
-  try {
-    const v = await api('/katil', { method: 'POST', govde: { ad }, taban: SUNUCU + '/g/' + kod });
+  const gonder = async (ayni) => {
+    const v = await api('/katil', { method: 'POST', govde: { ad, ...(ayni === undefined ? {} : { ayni }) }, taban: SUNUCU + '/g/' + kod });
     if (gruplar.some((g) => g.grup === kod && g.id !== v.id)) gruplar = gruplar.filter((g) => g.grup !== kod);
-    kimlikKoy(v, { grup: kod });
+    kimlikKoy(v, { grup: kod, ...(v.yonetici ? { yonetici: true } : {}) });
     location.hash = ''; location.reload();
+  };
+  try {
+    try { await gonder(); }
+    catch (e) {
+      // Bu adla biri zaten var: aynı kişi mi (başka cihazı), yoksa adaşı mı?
+      if (e.durum !== 409 || e.message !== 'AYNI_AD') throw e;
+      const c = await secimSor(`Grupta “${ad}” adıyla biri zaten var.\nBu sen misin (başka telefonun ya da uygulaman)?`, [{ ad: 'Evet, benim: aynı kişi olarak gir', deger: 'evet' }, { ad: 'Hayır, başka biriyim', deger: 'hayir' }]);
+      if (c === 'evet') await gonder(true);
+      else if (c === 'hayir') await gonder(false);
+    }
   } catch (e) { $('#giris-hata').textContent = e.message; }
   $('#katil').disabled = false;
 };
