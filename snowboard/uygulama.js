@@ -1083,7 +1083,7 @@ function arkaplanSayfa() {
   const onayli = benBilgi && benBilgi.durum === 'onayli';
   sayfaAc(`<b style="font-size:18px">Arka planda konum</b>
     <p class="alt" style="margin:4px 0 10px">Sayfa kapalıyken de grubun seni görmesi için:</p>
-    ${IOS ? `<a class="dugme ana tam" href="/Aksi/kayak-yukle/">iPhone: Snowbud uygulamasını kur</a><p class="alt">Cihazı kayıtlı telefonlara kurulur. Kayıtlı değilsen grup yöneticisine yaz.</p>` : ''}
+    ${IOS ? `<a class="dugme ana tam" href="/Aksi/kayak-yukle/">iPhone: Snowbud uygulamasını kur</a><p class="alt">TestFlight ile kurulur. Davet e-postası gelmediyse grup yöneticisine Apple hesabının e-postasını yaz.</p>` : ''}
     ${!IOS ? `<a class="dugme ana tam" href="/Aksi/kayak-yukle/">Android: Snowbud uygulamasını kur</a><p class="alt">Uygulama konumu arka planda kendisi gönderir. Kuramıyorsan OwnTracks ile de olur:</p>
       <a class="dugme tam" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=org.owntracks.android">1. OwnTracks'i indir</a>
       <a class="dugme tam" ${onayli ? `href="${otLinki()}"` : 'disabled'}>2. OwnTracks'i bağla</a><p class="alt">Bağlarken “İçe aktar”a dokun, konum iznini “Her zaman” ver. Takip modunu buradan seçersin, OwnTracks kendisi uyar.</p>` : ''}`);
@@ -1267,7 +1267,7 @@ const PAYLAS = {
     return { url: location.origin + '/snowboard/' + (kod ? '?g=' + kod : ''), metin: `🏂 ${ad}: kayarken birbirimizi haritada görelim. Linke gir, adını yaz${kod ? ` (davet kodu: ${kod})` : ''}.` };
   },
   udid: { url: location.origin + '/Aksi/kayak-yukle/udid.html', metin: '📱 iPhone kullananlar: Snowbud uygulaması için telefonunu kaydet (1 dk). Safari ile aç → adını yaz → Cihazımı kaydet → Ayarlar → Profil İndirildi → Yükle.' },
-  yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Snowbud uygulaması hazır. iPhone: Safari ile aç → Yükle (önce cihaz kaydı yapanlar kurabilir). Android: aç → İndir → kur.' },
+  yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Snowbud uygulaması hazır. iPhone: davet e-postasını kabul et, TestFlight\'tan kur. Android: bu sayfayı aç → İndir → kur.' },
 };
 async function paylas(tur) {
   const p = PAYLAS[tur];
