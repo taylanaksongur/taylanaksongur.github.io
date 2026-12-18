@@ -323,7 +323,7 @@ function uyduAyarla(acik) {
   if (!haritaHazir) return;
   for (const l of harita.getStyle().layers) {
     if (l.id === 'uydu') harita.setLayoutProperty(l.id, 'visibility', acik ? 'visible' : 'none');
-    else if (l.id === 'genel' || l.id.startsWith('m-')) harita.setLayoutProperty(l.id, 'visibility', acik ? 'none' : 'visible');
+    else if (l.id === 'genel' || l.id === 'genelAd' || l.id.startsWith('m-')) harita.setLayoutProperty(l.id, 'visibility', acik ? 'none' : 'visible');
   }
   if (acik && !navigator.onLine && !uyduIndirildi()) bildir('İnternet yok: uydu için önce çevrimdışı uydu haritasını indir (Menü → Uydu indir).', 4500);
 }
@@ -386,10 +386,11 @@ async function haritaKur() {
       gun: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       kuyruk: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       // İndirilmemiş yerler: internetten koyu dünya haritası. İndirilen merkezlerin offline vektör haritası üstte.
-      genel: { type: 'raster', tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png', 'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png', 'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap · © CARTO' },
+      genel: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16, attribution: 'Esri, HERE, Garmin, © OpenStreetMap' },
+      genelAd: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 },
       uydu: { type: 'raster', tiles: [UYDU_URL], tileSize: 256, maxzoom: 18, attribution: 'Uydu: Esri, Maxar, Earthstar Geographics' },
     },
-    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel', layout: { visibility: uyduAcik ? 'none' : 'visible' } }, { id: 'uydu', type: 'raster', source: 'uydu', layout: { visibility: uyduAcik ? 'visible' : 'none' }, paint: { 'raster-brightness-max': 0.9 } }],
+    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel', layout: { visibility: uyduAcik ? 'none' : 'visible' } }, { id: 'genelAd', type: 'raster', source: 'genelAd', layout: { visibility: uyduAcik ? 'none' : 'visible' } }, { id: 'uydu', type: 'raster', source: 'uydu', layout: { visibility: uyduAcik ? 'visible' : 'none' }, paint: { 'raster-brightness-max': 0.9 } }],
   };
   const zorluk = ['match', ['get', 'piste:difficulty'], 'novice', '#36d39a', 'easy', '#4fc3ff', 'intermediate', '#ff6b81', 'advanced', '#e8ecff', 'expert', '#ffbf5e', 'freeride', '#ffbf5e', '#4fc3ff'];
   stil.layers.push(
