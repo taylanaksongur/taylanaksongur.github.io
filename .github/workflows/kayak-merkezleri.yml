@@ -30,6 +30,7 @@ jobs:
             curl -sf --retry 2 -m 300 -A "aksi-snowboard/1.0 (aksi.systems)" --data-urlencode "data=$Q" $u -o osm.json && break
           done
           ls -la osm.json
+          rm -rf $HEDEF
           python3 .github/scripts/kayak_merkezleri.py
       - name: Harita kesitleri
         run: |

@@ -7,7 +7,7 @@ HEDEF = 'snowboard/harita/merkezler'
 # Bilinen merkezler: ad ve il için (koordinat yaklaşık; isim eşleştirmede kullanılır)
 BILINEN = [
     ('sarikamis', 'Sarıkamış', 'Kars', 40.31, 42.58), ('palandoken', 'Palandöken', 'Erzurum', 39.85, 41.27),
-    ('konakli', 'Konaklı', 'Erzurum', 39.87, 41.05), ('uludag', 'Uludağ', 'Bursa', 40.10, 29.12),
+    ('konakli', 'Konaklı', 'Erzurum', 39.78, 41.21), ('uludag', 'Uludağ', 'Bursa', 40.10, 29.12),
     ('kartalkaya', 'Kartalkaya', 'Bolu', 40.62, 31.75), ('erciyes', 'Erciyes', 'Kayseri', 38.53, 35.48),
     ('kartepe', 'Kartepe', 'Kocaeli', 40.66, 30.08), ('ilgaz', 'Ilgaz', 'Kastamonu', 41.05, 33.72),
     ('davraz', 'Davraz', 'Isparta', 37.78, 30.74), ('saklikent', 'Saklıkent', 'Antalya', 36.87, 30.33),
@@ -15,7 +15,8 @@ BILINEN = [
     ('yildizdagi', 'Yıldız Dağı', 'Sivas', 39.88, 36.95), ('keltepe', 'Keltepe', 'Karabük', 41.08, 32.47),
     ('salda', 'Salda', 'Burdur', 37.55, 29.68), ('bozdag', 'Bozdağ', 'İzmir', 38.33, 28.08),
     ('elmadag', 'Elmadağ', 'Ankara', 39.82, 33.02), ('mergabutan', 'Mergabütan', 'Hakkari', 37.60, 43.70),
-    ('ladik', 'Ladik Akdağ', 'Samsun', 40.95, 36.02), ('cambasi', 'Çambaşı', 'Ordu', 40.83, 37.93),
+    ('ladik', 'Ladik Akdağ', 'Samsun', 40.95, 36.02), ('cambasi', 'Çambaşı', 'Ordu', 40.63, 37.94),
+    ('denizli', 'Denizli', 'Denizli', 37.31, 29.19), ('hesarek', 'Hesarek', 'Bingöl', 38.88, 40.29),
 ]
 
 def km(a, b):

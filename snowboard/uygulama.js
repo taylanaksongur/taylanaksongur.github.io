@@ -14,7 +14,6 @@ const SUNUCU = (() => {
   } catch { return VARSAYILAN_SUNUCU; }
 })();
 const MERKEZ = [42.577, 40.307];
-const SINIR = [[42.44, 40.24], [42.67, 40.39]];
 const ESKI_SN = 120;
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -250,32 +249,81 @@ let harita = null, haritaHazir = false, yenileZaman = null, izlenen = null, tumI
 const isaretler = new Map(), olayIsaretleri = new Map();
 let benimKonum = null, sonWebGonderim = 0, izleyici = null, bulusmaSec = false, gizlenenOlaylar = new Set(ls.al('kayak-gizlenen-olay') || []);
 
+// ---- Kayak merkezleri: her merkezin vektör haritası ve pistleri telefonda (IndexedDB) saklanır ----
+const MERKEZ_URL = new URL('harita/', location.href).href;
+const depo = (() => {
+  let db = null;
+  const ac = () => db || (db = new Promise((ok, red) => { const r = indexedDB.open('kayak-harita', 1); r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onsuccess = () => ok(r.result); r.onerror = () => red(r.error); }));
+  const is = (mod, f) => ac().then((d) => new Promise((ok, red) => { const t = d.transaction('d', mod); const r = f(t.objectStore('d')); t.oncomplete = () => ok(r && r.result); t.onerror = () => red(t.error); }));
+  return { al: (k) => is('readonly', (o) => o.get(k)), koy: (k, v) => is('readwrite', (o) => o.put(v, k)), sil: (k) => is('readwrite', (o) => o.delete(k)) };
+})();
+let merkezler = ls.al('kayak-merkezler') || [];
+const indirilen = new Set(ls.al('kayak-indirilen') || []);
+const haritadaki = new Set();
+let pmProtokol = null;
+async function merkezListesi() {
+  try { const c = await fetch(MERKEZ_URL + 'merkezler.json', { cache: 'no-cache' }); if (c.ok) { merkezler = await c.json(); ls.koy('kayak-merkezler', merkezler); } } catch { }
+  return merkezler;
+}
+const merkezBul = (id) => merkezler.find((m) => m.id === id);
+async function merkezIndir(id, ilerleme) {
+  const m = merkezBul(id); if (!m) throw new Error('Merkez bulunamadı');
+  const al = async (u) => { const c = await fetch(MERKEZ_URL + 'merkezler/' + u, { cache: 'no-cache' }); if (!c.ok) throw new Error('İndirilemedi (' + c.status + ')'); return c.blob(); };
+  ilerleme && ilerleme('pistler…'); const pist = await al(id + '.geojson');
+  ilerleme && ilerleme('harita…'); const pm = await al(id + '.pmtiles');
+  await depo.koy('pm:' + id, pm); await depo.koy('pist:' + id, await pist.text());
+  indirilen.add(id); ls.koy('kayak-indirilen', [...indirilen]);
+  if (harita) await merkezHaritaya(id);
+}
+async function merkezSil(id) {
+  await depo.sil('pm:' + id); await depo.sil('pist:' + id);
+  indirilen.delete(id); ls.koy('kayak-indirilen', [...indirilen]);
+  if (harita && haritadaki.has(id)) { harita.getStyle().layers.filter((l) => l.id.startsWith('m-' + id + '-')).forEach((l) => harita.removeLayer(l.id)); harita.removeSource('m-' + id); haritadaki.delete(id); pistleriBirlestir(); }
+}
+const pistVerisi = new Map();
+function pistleriBirlestir() {
+  if (!haritaHazir) return;
+  const f = []; for (const [id, v] of pistVerisi) if (haritadaki.has(id)) f.push(...v.features);
+  harita.getSource('pist').setData({ type: 'FeatureCollection', features: f });
+}
+async function merkezHaritaya(id) {
+  if (!haritaHazir || haritadaki.has(id)) return;
+  const pm = await depo.al('pm:' + id), pist = await depo.al('pist:' + id);
+  if (!pm) { indirilen.delete(id); ls.koy('kayak-indirilen', [...indirilen]); return; }
+  pmProtokol.add(new pmtiles.PMTiles(new pmtiles.FileSource(new File([pm], id + '.pmtiles'))));
+  harita.addSource('m-' + id, { type: 'vector', url: 'pmtiles://' + id + '.pmtiles', attribution: '© OpenStreetMap · Protomaps' });
+  for (const l of basemaps.layers('m-' + id, basemaps.namedFlavor('dark'), { lang: 'tr' })) if (l.type !== 'background') harita.addLayer({ ...l, id: 'm-' + id + '-' + l.id }, 'pist-alan');
+  haritadaki.add(id);
+  try { pistVerisi.set(id, JSON.parse(pist)); } catch { }
+  pistleriBirlestir();
+}
+const TURKIYE = [[25.6, 35.8], [44.9, 42.2]];
+function grupMerkezi() { return (veri && veri.grup && veri.grup.merkez) || (benBilgi && benBilgi.grup && benBilgi.grup.merkez) || null; }
+async function grupMerkeziHazirla() {
+  const id = grupMerkezi(); if (!id || !haritaHazir) return;
+  if (!merkezBul(id)) await merkezListesi();
+  if (!indirilen.has(id) && navigator.onLine && !ls.al('kayak-indirme-red-' + id)) {
+    bildir('Grubun kayak merkezi haritası indiriliyor…', 3000);
+    try { await merkezIndir(id); bildir('Harita indirildi ✓ İnternetsiz de açılır.'); } catch (e) { bildir(e.message, 4000); return; }
+  }
+}
+
 async function haritaKur() {
-  const protokol = new pmtiles.Protocol();
-  maplibregl.addProtocol('pmtiles', protokol.tilev4);
-  let kaynak = null;
-  try {
-    const c = await fetch('harita/sarikamis.pmtiles');
-    if (c.ok) { const dosya = new File([await c.blob()], 'sarikamis.pmtiles'); protokol.add(new pmtiles.PMTiles(new pmtiles.FileSource(dosya))); kaynak = 'pmtiles://sarikamis.pmtiles'; }
-  } catch { }
-  const taban = new URL('harita/', location.href).href;
+  pmProtokol = new pmtiles.Protocol();
+  maplibregl.addProtocol('pmtiles', pmProtokol.tilev4);
+  const taban = MERKEZ_URL;
   const stil = {
     version: 8,
     glyphs: taban + 'fonts/{fontstack}/{range}.pbf',
     sprite: taban + 'sprites/dark',
     sources: {
-      pist: { type: 'geojson', data: taban + 'pistler.geojson' },
+      pist: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       iz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
-      // Sarıkamış dışı (ör. İstanbul'daki deneme): internetten koyu dünya haritası. Sarıkamış offline vektör haritası üstte.
+      // İndirilmemiş yerler: internetten koyu dünya haritası. İndirilen merkezlerin offline vektör haritası üstte.
       genel: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
     },
     layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel', paint: { 'raster-brightness-max': 0.55, 'raster-saturation': -0.55, 'raster-contrast': 0.1, 'raster-hue-rotate': 200 } }],
   };
-  if (kaynak) {
-    stil.sources.protomaps = { type: 'vector', url: kaynak, attribution: '© OpenStreetMap · Protomaps' };
-    // Protomaps'in kendi düz arka planı dünya haritasını örtmesin.
-    stil.layers.push(...basemaps.layers('protomaps', basemaps.namedFlavor('dark'), { lang: 'tr' }).filter((l) => l.type !== 'background'));
-  }
   const zorluk = ['match', ['get', 'piste:difficulty'], 'novice', '#36d39a', 'easy', '#4fc3ff', 'intermediate', '#ff6b81', 'advanced', '#e8ecff', 'expert', '#ffbf5e', 'freeride', '#ffbf5e', '#4fc3ff'];
   stil.layers.push(
     { id: 'pist-alan', type: 'fill', source: 'pist', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': zorluk, 'fill-opacity': 0.12 } },
@@ -285,9 +333,15 @@ async function haritaKur() {
     { id: 'iz', type: 'line', source: 'iz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
     { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
   );
-  harita = new maplibregl.Map({ container: 'harita', style: stil, bounds: [[42.536, 40.2887], [42.6182, 40.3257]], fitBoundsOptions: { padding: { top: 90, bottom: 110, left: 20, right: 20 } }, minZoom: 4, maxZoom: 18, attributionControl: { compact: true }, pitchWithRotate: false });
+  const ilk = merkezBul(grupMerkezi() || [...indirilen][0]);
+  harita = new maplibregl.Map({ container: 'harita', style: stil, bounds: ilk ? [[ilk.bbox[0], ilk.bbox[1]], [ilk.bbox[2], ilk.bbox[3]]] : TURKIYE, fitBoundsOptions: { padding: { top: 90, bottom: 110, left: 20, right: 20 } }, minZoom: 4, maxZoom: 18, attributionControl: { compact: true }, pitchWithRotate: false });
   harita.touchZoomRotate.disableRotation();
-  harita.on('load', () => { haritaHazir = true; ciz(); });
+  harita.on('load', async () => {
+    haritaHazir = true; ciz();
+    if (!merkezler.length) await merkezListesi(); else merkezListesi();
+    for (const id of indirilen) await merkezHaritaya(id).catch(() => { });
+    grupMerkeziHazirla();
+  });
   harita.on('click', (e) => {
     if (bulusmaSec) { bulusmaNoktasi(e.lngLat); return; }
     $('#sayfa').classList.add('gizli');
@@ -325,12 +379,13 @@ $('#gizle-dugme').innerHTML = GOZ_KAPALI_SVG + 'Gizle';
 let ilkGorunumYapildi = false;
 function ilkGorunum() {
   if (ilkGorunumYapildi || !harita || !veri) return;
-  const ic = (p) => p.lon >= SINIR[0][0] && p.lon <= SINIR[1][0] && p.lat >= SINIR[0][1] && p.lat <= SINIR[1][1];
+  const gm = merkezBul(grupMerkezi());
+  const ic = (p) => gm && p.lon >= gm.bbox[0] && p.lon <= gm.bbox[2] && p.lat >= gm.bbox[1] && p.lat <= gm.bbox[3];
   const noktalar = veri.kisiler.filter((k) => k.son && Date.now() - k.son.tst < 6 * 3600000).map((k) => k.son);
   if (benimKonum) noktalar.push(benimKonum);
   if (!noktalar.length) return; // konum gelince tekrar denenir
   ilkGorunumYapildi = true;
-  if (noktalar.every(ic)) return; // herkes Sarıkamış'ta: pist görünümü kalır
+  if (noktalar.every(ic)) return; // herkes grubun merkezinde: pist görünümü kalır
   const b = new maplibregl.LngLatBounds(); noktalar.forEach((p) => b.extend([p.lon, p.lat]));
   harita.fitBounds(b, { padding: { top: 110, bottom: 120, left: 50, right: 50 }, maxZoom: 15, duration: 0 });
 }
@@ -709,6 +764,7 @@ $('#menu-ac').onclick = () => {
   const yon = !!yMod();
   sayfaAc(`<b>Menü</b>${kimlik && kimlik.grup ? `<p class="alt" style="margin:6px 0">Grup: <b>${esc((veri && veri.grup && veri.grup.ad) || kimlik.grupAd || '')}</b> · kod <b style="letter-spacing:2px">${esc(kimlik.grup)}</b></p>` : ''}
     <button class="dugme tam" data-a="davet">📨 Arkadaş davet et</button>
+    <button class="dugme tam" data-a="merkezler">🏔 Kayak merkezleri (offline harita)</button>
     <button class="dugme tam" data-a="kurulum">⚙️ Kurulum adımları (OwnTracks, ana ekran)</button>
     <button class="dugme tam" data-a="bildirim">🔔 Bildirimleri aç</button>
     ${yon ? '<button class="dugme tam" data-a="yonetim">🛠 Yönetim (onaylar, ayarlar)</button>' : ''}
@@ -718,9 +774,37 @@ $('#menu-ac').onclick = () => {
   s.querySelector('[data-a=kurulum]').onclick = () => { s.classList.add('gizli'); location.hash = '#kurulum'; };
   s.querySelector('[data-a=bildirim]').onclick = () => bildirimAc(false);
   s.querySelector('[data-a=davet]').onclick = () => paylas('katil');
+  s.querySelector('[data-a=merkezler]').onclick = () => merkezSayfa();
   s.querySelector('[data-a=cik]').onclick = () => $('#kayit-sil').click();
   const y = s.querySelector('[data-a=yonetim]'); if (y) y.onclick = () => { s.classList.add('gizli'); location.hash = '#yonetim'; };
 };
+
+async function merkezSayfa() {
+  sayfaAc('<b>Kayak merkezleri</b><p class="alt">Yükleniyor…</p>');
+  await merkezListesi();
+  const gm = grupMerkezi(), yon = yMod() === 'grup' || (yMod() === 'aksi' && !(kimlik && kimlik.grup));
+  const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+  const sira = [...merkezler].sort((a, b) => (b.id === gm) - (a.id === gm) || indirilen.has(b.id) - indirilen.has(a.id) || a.ad.localeCompare(b.ad, 'tr'));
+  const toplam = merkezler.filter((m) => indirilen.has(m.id)).reduce((t, m) => t + (m.boyut || 0), 0);
+  sayfaAc(`<b>Kayak merkezleri</b>
+    <p class="alt" style="margin:6px 0 10px">İndirdiğin merkezlerin haritası ve pistleri telefonda saklanır, internetsiz çalışır.${toplam ? ' Telefonda: ' + mb(toplam) : ''}</p>
+    ${merkezler.length ? '' : '<p class="alt">Liste alınamadı. İnternete bağlanıp tekrar dene.</p>'}
+    ${sira.map((m) => `<div class="satir" style="gap:8px"><div class="ic" data-git="${m.id}" style="cursor:pointer"><b>${esc(m.ad)}${m.id === gm ? ' <span style="color:var(--sari)">★ grup</span>' : ''}</b><small>${esc(m.il || '')}${m.il ? ' · ' : ''}${m.km} km pist · ${m.lift} lift · ${mb(m.boyut || 0)}</small></div>
+      ${yon && m.id !== gm ? `<button class="dugme" data-grup="${m.id}" title="Grubun merkezi yap">★</button>` : ''}
+      ${indirilen.has(m.id) ? `<button class="dugme" data-sil="${m.id}">✓ Sil</button>` : `<button class="dugme ana" data-indir="${m.id}">İndir</button>`}</div>`).join('')}`);
+  const s = $('#sayfa');
+  s.querySelectorAll('[data-git]').forEach((e) => e.onclick = () => { const m = merkezBul(e.dataset.git); s.classList.add('gizli'); harita && harita.fitBounds([[m.bbox[0], m.bbox[1]], [m.bbox[2], m.bbox[3]]], { padding: { top: 90, bottom: 110, left: 20, right: 20 } }); });
+  s.querySelectorAll('[data-indir]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { await merkezIndir(b.dataset.indir, (t) => b.textContent = t); bildir('İndirildi ✓'); merkezSayfa(); }
+    catch (e) { bildir(e.message, 4000); b.disabled = false; b.textContent = 'İndir'; }
+  });
+  s.querySelectorAll('[data-sil]').forEach((b) => b.onclick = async () => { if (b.dataset.sil === gm) ls.koy('kayak-indirme-red-' + gm, true); await merkezSil(b.dataset.sil); merkezSayfa(); });
+  s.querySelectorAll('[data-grup]').forEach((b) => b.onclick = async () => {
+    try { await yApi('/y/ayar', { method: 'POST', govde: { merkez: b.dataset.grup } }); if (veri && veri.grup) veri.grup.merkez = b.dataset.grup; bildir('Grubun merkezi: ' + merkezBul(b.dataset.grup).ad); merkezSayfa(); }
+    catch (e) { bildir(e.message, 4000); }
+  });
+}
 
 // ---------------- 4. yönetim ----------------
 let yZaman = null, yVeri = null;
