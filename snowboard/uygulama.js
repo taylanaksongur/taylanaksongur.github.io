@@ -1083,7 +1083,7 @@ $('#menu-ac').onclick = () => {
       ${UYGULAMA ? (ud.konumIzni && ud.konumIzni !== 'her-zaman' ? ayarSatir('izin', 'pin', 'Konum izni: Her Zaman', 'Telefon cebindeyken de görünmen için gerekli.', '#ffbf5e', '<span class="rozet bekliyor">Aç</span>') : '')
         : ayarSatir('arkaplan', 'telefon', 'Arka planda konum', IOS ? 'iPhone: Snowbud uygulamasını kur.' : 'Android: Snowbud uygulamasını kur.', '#4fc3ff')}
       ${!(UYGULAMA && ud.bildirim) ? ayarSatir('bildirim', 'zil', 'Bildirimler', 'Buluşma, acil ve sohbet uyarıları', '#ffbf5e') : ''}
-      ${!UYGULAMA ? ayarSatir('bildirim-test', 'zil', 'Test bildirimi gönder', 'Bildirim bu telefona geliyor mu dene', '#36d39a') : ''}
+      ${ayarSatir('bildirim-test', 'zil', 'Test bildirimi gönder', 'Bildirim bu telefona geliyor mu dene', '#36d39a')}
       ${kimlik && kimlik.grup ? ayarSatir('cihaz-ekle', 'telefon', 'Başka cihazda aç', 'Uygulamada ya da başka telefonda aynı kişi olarak gir', '#4fc3ff') : ''}
       ${yon ? ayarSatir('yonetim', 'ayar', 'Grup yönetimi', 'Üyeler, onaylar, saatler, paylaşım', '#4a63ff') : ''}
       ${ayarSatir('cik', 'cikis', 'Bu gruptan çık', '', '#ff6b81')}
