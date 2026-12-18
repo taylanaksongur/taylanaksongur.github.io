@@ -773,6 +773,7 @@ $('#menu-ac').onclick = () => {
     <button class="dugme tam" data-a="merkezler">🏔 Kayak merkezleri (offline harita)</button>
     <button class="dugme tam" data-a="kurulum">⚙️ Kurulum adımları (OwnTracks, ana ekran)</button>
     <button class="dugme tam" data-a="bildirim">🔔 Bildirimleri aç</button>
+    ${UYGULAMA && uygulamaDurum && 'dusme' in uygulamaDurum ? `<div class="satir"><div class="ic"><b>🤕 Düşme algılama</b><small>Sert düşüş + 30 sn hareketsizlikte sorar; cevap yoksa gruba acil uyarı gider.</small></div><button class="dugme${uygulamaDurum.dusme ? ' ana' : ''}" data-a="dusme">${uygulamaDurum.dusme ? 'Açık' : 'Kapalı'}</button><button class="dugme" data-a="dusme-dene">Dene</button></div>` : ''}
     ${yon ? '<button class="dugme tam" data-a="yonetim">🛠 Yönetim (onaylar, ayarlar)</button>' : ''}
     <button class="dugme tam" data-a="cik">🚪 Gruptan çık / başka gruba geç</button>
     <p class="alt">Harita telefonda saklanır, internetsiz de açılır. Başkalarının yeri internet gelince güncellenir.</p>`);
@@ -782,10 +783,45 @@ $('#menu-ac').onclick = () => {
   s.querySelector('[data-a=davet]').onclick = () => paylas('katil');
   s.querySelector('[data-a=merkezler]').onclick = () => merkezSayfa();
   s.querySelector('[data-a=gun]').onclick = () => gunSayfa(kimlik.id);
+  const dm = s.querySelector('[data-a=dusme]'); if (dm) dm.onclick = () => { uygulamaDurum.dusme = !uygulamaDurum.dusme; yerel({ tur: 'dusme', acik: uygulamaDurum.dusme }); $('#menu-ac').click(); };
+  const dd = s.querySelector('[data-a=dusme-dene]'); if (dd) dd.onclick = () => { s.classList.add('gizli'); yerel({ tur: 'dusmeDene' }); };
   s.querySelector('[data-a=karsilastir]').onclick = () => karsilastirSayfa();
   s.querySelector('[data-a=cik]').onclick = () => $('#kayit-sil').click();
   const y = s.querySelector('[data-a=yonetim]'); if (y) y.onclick = () => { s.classList.add('gizli'); location.hash = '#yonetim'; };
 };
+
+// ---------------- düşme algılama (iPhone uygulaması) ----------------
+window.kayakDusme = ({ kalan }) => {
+  let el = $('#dusme-uyari');
+  if (kalan < 0) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'dusme-uyari';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99;background:rgba(15,20,48,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:30px;text-align:center';
+    el.innerHTML = '<div style="font:700 26px Sora,sans-serif">Düştün mü?</div><div id="dusme-kalan" style="font:700 86px \'IBM Plex Mono\',monospace;color:var(--tehlike)"></div><p class="alt">Cevap vermezsen grubuna acil uyarı ve konumun gider.</p><button class="dugme ana tam" id="dusme-iyi" style="font-size:20px;padding:18px">İyiyim</button><button class="dugme tehlike tam" id="dusme-yardim">Yardım çağır</button>';
+    document.body.appendChild(el);
+    $('#dusme-iyi').onclick = () => { yerel({ tur: 'dusmeIptal' }); el.remove(); };
+    $('#dusme-yardim').onclick = () => { yerel({ tur: 'dusmeYardim' }); el.remove(); bildir('🚨 Acil uyarı gönderiliyor', 4000); };
+    if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+  }
+  $('#dusme-kalan').textContent = kalan;
+};
+
+// ---------------- nabız (Apple Saat, yalnız uygulamada; telefonda kalır) ----------------
+let nabizBekleyen = null;
+window.kayakNabiz = (d) => { if (nabizBekleyen) { nabizBekleyen(d); nabizBekleyen = null; } };
+const nabizOku = (bas, son) => new Promise((ok) => { nabizBekleyen = ok; yerel({ tur: 'nabiz', bas, son }); setTimeout(() => { if (nabizBekleyen === ok) { nabizBekleyen = null; ok({ ornekler: [], hata: 'cevap yok' }); } }, 15000); });
+async function nabizEkle(o) {
+  const yer = $('#nabiz-yer'); if (!yer) return;
+  const d = await nabizOku(o.ilk - 600, o.son + 600);
+  const l = d.ornekler || [];
+  if (!l.length) { yer.innerHTML = `<p class="alt">❤️ Nabız yok. Apple Saat takılıyken (tercihen "Kayak" antrenmanı açık) Sağlık'a kaydedilir${d.hata ? ' · ' + esc(d.hata) : ''}.</p>`; return; }
+  const ort = Math.round(l.reduce((t, x) => t + x[1], 0) / l.length), maks = Math.max(...l.map((x) => x[1]));
+  yer.innerHTML = `<div class="izgara" style="margin-top:10px"><div class="kart" style="padding:10px 12px;margin:0"><div style="font:600 20px 'IBM Plex Mono',monospace;color:var(--tehlike)">${maks}</div><small class="alt">❤️ en yüksek nabız</small></div><div class="kart" style="padding:10px 12px;margin:0"><div style="font:600 20px 'IBM Plex Mono',monospace">${ort}</div><small class="alt">❤️ ortalama nabız</small></div></div>`;
+  o.kosular.forEach((k, i) => {
+    const x = l.filter((p) => p[0] >= k.bas - 30 && p[0] <= k.son + 30).map((p) => p[1]);
+    const el = document.querySelector(`#sayfa [data-kosu="${i}"] small`); if (el && x.length) el.textContent += ' · ❤️ ' + Math.max(...x);
+  });
+}
 
 // ---------------- gün özeti / iniş analizi / karşılaştırma ----------------
 const HIZ_RENK = [[15, '#4fc3ff'], [30, '#36d39a'], [50, '#ffbf5e'], [Infinity, '#ff6b81']];
@@ -822,11 +858,13 @@ async function gunSayfa(id, gun) {
     ${n.length < 2 ? '<p class="alt">Bu gün için kayıt yok. Takip açıkken kaydedilir.</p>' : `
     <p class="alt" style="margin:6px 0 10px">${saatYaz(o.ilk)} – ${saatYaz(o.son)}${o.dikey == null ? ' · yükseklik bilgisi yok, inişler hızdan ayrıldı' : ''}</p>
     <div class="izgara">${kutu(o.inis, 'iniş')}${kutu(o.lift, 'lift')}${kutu(kmYaz(o.mesafe), 'kayılan mesafe')}${kutu(o.maks + ' km/sa', 'en yüksek hız')}${kutu(o.dikey != null ? o.dikey + ' m' : '–', 'toplam iniş yüksekliği')}${kutu(o.ort + ' km/sa', 'ortalama hız')}${kutu(sureYaz(o.sure), 'kayış süresi')}${kutu(o.yuksek != null ? o.yuksek + ' m' : '–', 'en yüksek nokta')}</div>
+    ${UYGULAMA && id === kimlik.id && uygulamaDurum && uygulamaDurum.nabiz ? '<div id="nabiz-yer"></div>' : ''}
     <div style="display:flex;gap:10px;margin:12px 0 4px;font-size:12px;flex-wrap:wrap" class="alt">${HIZ_RENK.map((h, i) => `<span><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:${h[1]};vertical-align:middle"></span> ${i ? HIZ_RENK[i - 1][0] : 0}${h[0] === Infinity ? '+' : '–' + h[0]} km/sa</span>`).join('')}</div>
     ${o.kosular.length ? '<b style="display:block;margin-top:10px">İnişler</b>' + o.kosular.map((k, i) => `<div class="satir" data-kosu="${i}" style="cursor:pointer"><div class="renk" style="background:${hizRengi(k.maks)}">${i + 1}</div><div class="ic"><b>${saatYaz(k.bas)} · ${kmYaz(k.mesafe)}</b><small>en yüksek ${k.maks} km/sa${k.dikey != null ? ' · ' + k.dikey + ' m iniş' : ''} · ${sureYaz(k.son - k.bas)}</small></div></div>`).join('') : ''}`}`);
   const s = $('#sayfa');
   s.querySelector('[data-kapat]').onclick = () => { gunVeri = null; gunCiz(); s.classList.add('gizli'); };
   s.querySelectorAll('[data-gunsec]').forEach((b) => b.onclick = () => gunSayfa(id, b.dataset.gunsec));
+  if (n.length > 1) nabizEkle(o);
   s.querySelectorAll('[data-kosu]').forEach((el) => el.onclick = () => {
     const k = o.kosular[+el.dataset.kosu]; gunCiz(+el.dataset.kosu);
     s.querySelectorAll('[data-kosu]').forEach((x) => x.style.background = x === el ? 'var(--ust)' : '');
