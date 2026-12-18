@@ -86,6 +86,9 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 #uydu-dugme{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 184px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);display:grid;place-items:center;cursor:pointer;padding:0}
 #uydu-dugme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #uydu-dugme.acik{background:var(--vurgu);border-color:var(--vurgu)}
+body.misafir .alt-cubuk,body.misafir #menu-ac{display:none}
+#misafir-katil{display:none}
+body.misafir #misafir-katil{display:flex;position:absolute;left:16px;right:16px;bottom:calc(var(--alt) + 22px);z-index:6;align-items:center;justify-content:center;min-height:56px;border:0;border-radius:18px;background:var(--vurgu);color:#fff;font-weight:700;font-size:18px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 #acilis{position:fixed;inset:0;z-index:100;background:var(--zemin);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s}
 #acilis img{width:min(58vw,260px);height:min(58vw,260px);border-radius:22%;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #acilis b{font-size:34px;margin-top:6px;letter-spacing:.5px}
@@ -254,6 +257,7 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
   <button id="takip-dugme"></button>
   <button id="acil-dugme" aria-label="Acil (2 saniye basılı tut)"><i></i><svg viewBox="0 0 24 24"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M18.5 4.5 18 5M2 12h1M12 2v1M4.93 4.93l.71.71M12 12v6"/></svg></button>
  </div>
+ <button id="misafir-katil">Gruba katıl</button>
  <button id="uydu-dugme" title="Uydu görünümü" aria-label="Uydu görünümü"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
  <button id="beni-ortala" title="Beni ortala" aria-label="Beni ortala"><svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
  <div id="sayfa" class="sayfa gizli"></div>

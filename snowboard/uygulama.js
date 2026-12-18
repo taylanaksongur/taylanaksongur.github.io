@@ -85,7 +85,10 @@ function goster(s) { for (const e of EKRANLAR) $(e).classList.toggle('gizli', e 
 function yonlendir() {
   const h = location.hash;
   if (h === '#yonetim') { goster('#yonetim'); yonetimAc(); return; }
-  if (!kimlik || h === '#giris') { goster('#giris'); $('#giris-geri').classList.toggle('gizli', !gruplar.length); return; }
+  if (h === '#giris') { goster('#giris'); $('#giris-geri').classList.remove('gizli'); $('#giris-geri').textContent = '‹ Haritaya dön'; return; }
+  // Grubu olmayan da önce haritayı görür; gruba katılma sonra (üstteki "Gruba katıl").
+  document.body.classList.toggle('misafir', !kimlik);
+  if (!kimlik) { goster('#harita-ekran'); haritaAc(); return; }
   if (benBilgi && benBilgi.durum !== 'onayli') { goster('#kurulum'); onayBekle(); return; }
   if (h === '#sohbet' && !$('#harita-ekran').classList.contains('gizli')) { sohbetAc(); return; }
   goster('#harita-ekran'); haritaAc();
@@ -417,6 +420,7 @@ async function haritaKur() {
 async function haritaAc() {
   if (!harita) await haritaKur();
   else harita.resize();
+  if (!kimlik) { $('#grup-baslik').textContent = 'Gruba katıl'; $('#kac-kisi').textContent = 'Davet kodun varsa dokun'; return; }
   if (!benBilgi) benYenile(); else uygulamayaKimlik();
   yenile(); clearInterval(yenileZaman); yenileZaman = setInterval(yenile, 15000);
   webKonumBaslat(); telsizBaglan();
@@ -622,6 +626,7 @@ $('#beni-ortala').onclick = () => {
   const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
   const p = benimKonum || (ben && ben.son);
   if (p) harita.flyTo({ center: [p.lon, p.lat], zoom: Math.max(harita.getZoom(), 15.5) });
+  else if (!kimlik && 'geolocation' in navigator) navigator.geolocation.getCurrentPosition((k) => harita.flyTo({ center: [k.coords.longitude, k.coords.latitude], zoom: 14 }), () => bildir('Konum izni verilmedi.'), { enableHighAccuracy: true, timeout: 15000 });
   else bildir('Konumun henüz gelmedi.');
 };
 
@@ -1058,7 +1063,8 @@ $('#menu-ac').onclick = () => {
   on('yonetim', () => { kapat(); location.hash = '#yonetim'; });
   on('cik', grubuBirakSor);
 };
-$('#grup-ac').onclick = () => gruplarSayfa();
+$('#grup-ac').onclick = () => { if (kimlik) gruplarSayfa(); else location.hash = '#giris'; };
+$('#misafir-katil').onclick = () => { location.hash = '#giris'; };
 $('#uydu-dugme').onclick = () => uyduAyarla(!uyduAcik);
 uyduAyarla(uyduAcik);
 
