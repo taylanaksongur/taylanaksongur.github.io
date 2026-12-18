@@ -1048,6 +1048,7 @@ function webKonumBaslat() {
   if (!kimlik || izleyici != null || benGizli || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
   izleyici = navigator.geolocation.watchPosition((p) => {
     benimKonum = { lat: p.coords.latitude, lon: p.coords.longitude };
+    canliNokta({ lat: p.coords.latitude, lon: p.coords.longitude, vel: p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : null, acc: p.coords.accuracy, tst: p.timestamp / 1000 });
     ilkGorunum();
     if (Date.now() - sonWebGonderim > (benTakip === 'kayit' ? 10000 : 60000) && p.coords.accuracy < 150) {
       sonWebGonderim = Date.now();
@@ -1348,11 +1349,30 @@ $('#y-sifirla').onclick = () => { const v = prompt('Herkes ve tüm veriler silin
 
 // ---------------- kayıt oturumu (Kayıt modunda canlı rakamlar: süre, hız, mesafe, dikey iniş, lift) ----------------
 const oturumAl = () => { const o = ls.al('kayak-oturum'); return o && kimlik && o.id === kimlik.id ? o : null; };
-let oturumZaman = null, oturumVeri = null;
+let oturumZaman = null, oturumVeri = null, oturumYol = 0;
+// Canlı rakamlar: telefonun GPS'inden anında (uygulamada window.kayakKonum, web'de watchPosition) — sunucuya sorulmaz.
+let canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null };
+const canliSifirla = () => { canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null }; };
+function canliNokta(p) {
+  const o = oturumAl(); if (!o || !p || p.acc > 60 || p.tst < o.bas) return;
+  const s = canli.son;
+  if (s) {
+    const dt = p.tst - s.tst, d = mesafeM(s, p);
+    if (dt <= 0) return;
+    const v = d / dt * 3.6;
+    if (v < 150 && d > 3) canli.mesafe += d;
+    canli.hiz = p.vel != null ? p.vel : (dt < 20 ? v : 0);
+  } else canli.hiz = p.vel != null ? p.vel : 0;
+  canli.hiz = Math.max(0, Math.min(canli.hiz, 140)); canli.maks = Math.max(canli.maks, canli.hiz);
+  canli.son = { lat: p.lat, lon: p.lon, tst: p.tst }; canli.t = Date.now();
+  if (!$('#oturum').classList.contains('gizli')) oturumCiz();
+}
+window.kayakKonum = (p) => canliNokta(p);
+const mesafeM = (a, b) => { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371000; };
 const ikiHane = (n) => String(n).padStart(2, '0');
 const gecen = (bas) => { const t = Math.max(0, Math.floor(Date.now() / 1000) - bas); return Math.floor(t / 3600) + ':' + ikiHane(Math.floor(t / 60) % 60) + ':' + ikiHane(t % 60); };
-function oturumBaslat() { if (!kimlik) return; ls.koy('kayak-oturum', { id: kimlik.id, bas: Math.floor(Date.now() / 1000) }); oturumVeri = null; oturumAc(); }
-function oturumTemizle() { ls.sil('kayak-oturum'); oturumVeri = null; oturumKapat(); $('#oturum-hap').classList.add('gizli'); }
+function oturumBaslat() { if (!kimlik) return; ls.koy('kayak-oturum', { id: kimlik.id, bas: Math.floor(Date.now() / 1000) }); oturumVeri = null; oturumYol = 0; canliSifirla(); oturumAc(); }
+function oturumTemizle() { ls.sil('kayak-oturum'); oturumVeri = null; oturumYol = 0; canliSifirla(); oturumKapat(); $('#oturum-hap').classList.add('gizli'); }
 function oturumKapat() { $('#oturum').classList.add('gizli'); clearInterval(oturumZaman); oturumZaman = null; oturumHapGuncelle(); }
 function oturumHapGuncelle() {
   const o = oturumAl(), h = $('#oturum-hap');
@@ -1362,7 +1382,14 @@ function oturumHapGuncelle() {
 setInterval(() => { if (oturumAl() && $('#oturum').classList.contains('gizli')) oturumHapGuncelle(); }, 1000);
 async function oturumVeriAl() {
   const o = oturumAl(); if (!o) return;
-  try { oturumVeri = (await api('/gun?id=' + encodeURIComponent(o.id) + '&bas=' + o.bas)).ozet; } catch { }
+  try {
+    const g = await api('/gun?id=' + encodeURIComponent(o.id) + '&bas=' + o.bas);
+    oturumVeri = g.ozet;
+    // Sunucudaki noktalardan toplam yol (uygulama arka plandayken geçen kısım da sayılsın).
+    let y = 0; const n = g.noktalar || [];
+    for (let i = 1; i < n.length; i++) { const dt = n[i][0] - n[i - 1][0], d = mesafeM({ lat: n[i - 1][1], lon: n[i - 1][2] }, { lat: n[i][1], lon: n[i][2] }); if (dt > 0 && d / dt * 3.6 < 150) y += d; }
+    oturumYol = y;
+  } catch { }
   oturumCiz();
 }
 function oturumAc() {
@@ -1378,9 +1405,10 @@ function oturumCiz() {
   const o = oturumAl(); if (!o) return;
   const v = oturumVeri || {};
   const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
-  const hiz = ben && ben.son && ben.son.vel != null && Date.now() / 1000 - ben.son.tst < 90 ? Math.round(ben.son.vel) : 0;
+  const hiz = Date.now() - canli.t < 15000 ? Math.round(canli.hiz) : (ben && ben.son && ben.son.vel != null && Date.now() / 1000 - ben.son.tst < 90 ? Math.round(ben.son.vel) : 0);
+  const yol = Math.max(oturumYol, canli.mesafe);
   $('#ot-sure').textContent = gecen(o.bas);
-  const d = { hiz, mesafe: v.mesafe ? kmYaz(v.mesafe).replace(' ', '\u202f') : '0', dikey: v.dikey != null ? v.dikey : '–', lift: v.lift || 0, inis: v.inis || 0, maks: v.maks || 0 };
+  const d = { hiz, mesafe: yol ? kmYaz(yol) : '0 m', dikey: v.dikey != null ? v.dikey : '–', lift: v.lift || 0, inis: v.inis || 0, maks: Math.round(Math.max(v.maks || 0, canli.maks)) };
   $('#ot-hiz').textContent = d.hiz; $('#ot-mesafe').textContent = d.mesafe; $('#ot-dikey').textContent = d.dikey;
   $('#ot-lift').textContent = d.lift; $('#ot-inis').textContent = d.inis; $('#ot-maks').textContent = d.maks;
   return d;
@@ -1392,7 +1420,8 @@ $('#ot-bitir').onclick = async () => {
   await oturumVeriAl();
   const o = oturumAl(); if (!o) return;
   const v = oturumVeri || {};
-  $('#ot-ozet').innerHTML = `<div><b>${gecen(o.bas)}</b><small>süre</small></div><div><b>${v.mesafe ? esc(kmYaz(v.mesafe)) : '0 m'}</b><small>mesafe</small></div><div><b>${v.dikey != null ? v.dikey + ' m' : '–'}</b><small>dikey iniş</small></div>`;
+  const yol = Math.max(oturumYol, canli.mesafe);
+  $('#ot-ozet').innerHTML = `<div><b>${gecen(o.bas)}</b><small>süre</small></div><div><b>${yol ? esc(kmYaz(yol)) : '0 m'}</b><small>toplam mesafe</small></div><div><b>${v.dikey != null ? v.dikey + ' m' : '–'}</b><small>dikey iniş</small></div>`;
   $('#ot-onay').classList.remove('gizli');
 };
 $('#ot-devam').onclick = () => $('#ot-onay').classList.add('gizli');
