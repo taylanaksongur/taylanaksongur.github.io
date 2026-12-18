@@ -320,6 +320,7 @@ async function haritaKur() {
       pist: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       iz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       gun: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      kuyruk: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       // İndirilmemiş yerler: internetten koyu dünya haritası. İndirilen merkezlerin offline vektör haritası üstte.
       genel: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
     },
@@ -331,6 +332,7 @@ async function haritaKur() {
     { id: 'pist', type: 'line', source: 'pist', filter: ['all', ['has', 'piste:type'], ['==', ['geometry-type'], 'LineString']], paint: { 'line-color': zorluk, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 4], 'line-opacity': 0.9 } },
     { id: 'lift', type: 'line', source: 'pist', filter: ['has', 'aerialway'], paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-dasharray': [3, 2] } },
     { id: 'pist-ad', type: 'symbol', source: 'pist', minzoom: 13.5, layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'piste:name'], ['get', 'name'], ''], 'text-font': ['Noto Sans Medium'], 'text-size': 11 }, paint: { 'text-color': '#e8ecff', 'text-halo-color': '#0f1430', 'text-halo-width': 1.5 } },
+    { id: 'kuyruk', type: 'symbol', source: 'kuyruk', minzoom: 12, layout: { 'text-field': ['get', 'metin'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-allow-overlap': true }, paint: { 'text-color': ['get', 'renk'], 'text-halo-color': '#0f1430', 'text-halo-width': 2 } },
     { id: 'gun', type: 'line', source: 'gun', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 5], 'line-opacity': ['get', 'opak'] } },
     { id: 'iz', type: 'line', source: 'iz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
     { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
@@ -400,8 +402,44 @@ function isaretEl(k) {
   return el;
 }
 
+// ---- lift kuyruğu tahmini: grubun son 15 dk izinden, lift alt istasyonunda geçen süre ----
+// OSM'de lift çizgisi alttan üste çizilir: ilk nokta alt istasyon.
+function noktaCizgiUzak(p, a, b) {
+  const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
+  const ax = (a[0] - p.lon) * kx, ay = (a[1] - p.lat) * ky, bx = (b[0] - p.lon) * kx, by = (b[1] - p.lat) * ky;
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + t * dx, ay + t * dy);
+}
+function liftKuyrugu() {
+  const sonuc = [], simdi = Date.now();
+  for (const [id, v] of pistVerisi) {
+    if (!haritadaki.has(id)) continue;
+    for (const f of v.features) {
+      if (!f.properties.aerialway || f.geometry.type !== 'LineString') continue;
+      const c = f.geometry.coordinates, alt = { lon: c[0][0], lat: c[0][1] };
+      const hatta = (p) => c.slice(1).some((q, i) => noktaCizgiUzak(p, c[i], q) < 35);
+      const bekleme = []; let bekleyen = 0;
+      for (const k of veri.kisiler) {
+        const iz = (k.iz || []).map((p) => ({ lat: p[0], lon: p[1], t: p[2] }));
+        let giris = null;
+        for (const p of iz) {
+          const yakin = mesafe(p, alt) < 70;
+          if (yakin) { if (giris == null) giris = p.t; continue; }
+          if (giris != null) { if (hatta(p)) bekleme.push((p.t - giris) / 60000); giris = null; }
+        }
+        if (giris != null && k.son && simdi - k.son.tst < 150000 && mesafe(k.son, alt) < 70) { bekleyen++; bekleme.push(Math.max(0, (simdi - giris) / 60000)); }
+      }
+      if (!bekleme.length) continue;
+      const dk = Math.max(0, Math.round(bekleme.reduce((t, x) => t + x, 0) / bekleme.length - 0.5));
+      sonuc.push({ type: 'Feature', properties: { metin: '⏱ ' + (dk < 1 ? '<1' : '~' + dk) + ' dk' + (bekleyen ? ' · ' + bekleyen + ' kişi' : ''), renk: dk >= 10 ? '#ff6b81' : dk >= 5 ? '#ffbf5e' : '#36d39a' }, geometry: { type: 'Point', coordinates: c[0] } });
+    }
+  }
+  return sonuc;
+}
+
 function ciz() {
   if (!harita || !veri) return;
+  if (haritaHazir) try { harita.getSource('kuyruk').setData({ type: 'FeatureCollection', features: liftKuyrugu() }); } catch { }
   const simdi = Date.now();
   const gorunen = veri.kisiler.filter((k) => k.son);
   const aktif = gorunen.filter((k) => (simdi - k.son.tst) / 1000 < ESKI_SN).length;
