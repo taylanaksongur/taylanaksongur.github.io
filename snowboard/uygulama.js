@@ -319,6 +319,7 @@ async function haritaKur() {
     sources: {
       pist: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       iz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      gun: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       // İndirilmemiş yerler: internetten koyu dünya haritası. İndirilen merkezlerin offline vektör haritası üstte.
       genel: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
     },
@@ -330,6 +331,7 @@ async function haritaKur() {
     { id: 'pist', type: 'line', source: 'pist', filter: ['all', ['has', 'piste:type'], ['==', ['geometry-type'], 'LineString']], paint: { 'line-color': zorluk, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 4], 'line-opacity': 0.9 } },
     { id: 'lift', type: 'line', source: 'pist', filter: ['has', 'aerialway'], paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-dasharray': [3, 2] } },
     { id: 'pist-ad', type: 'symbol', source: 'pist', minzoom: 13.5, layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'piste:name'], ['get', 'name'], ''], 'text-font': ['Noto Sans Medium'], 'text-size': 11 }, paint: { 'text-color': '#e8ecff', 'text-halo-color': '#0f1430', 'text-halo-width': 1.5 } },
+    { id: 'gun', type: 'line', source: 'gun', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 5], 'line-opacity': ['get', 'opak'] } },
     { id: 'iz', type: 'line', source: 'iz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
     { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
   );
@@ -494,7 +496,9 @@ function kisiSayfa(id) {
   }
   sayfaAc(`<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.id === veri.ben ? k.ad + ' (sen)' : k.ad)}</b><small>${esc(bilgi.join(' · ') || 'konum yok')}</small></div></div>
     <button class="dugme ana" data-iz>${izlenen === k.id ? 'Geçmişi gizle' : 'Son 15 dk geçmişi göster'}</button>
-    ${s ? '<button class="dugme" data-git>Haritada göster</button>' : ''}`);
+    ${s ? '<button class="dugme" data-git>Haritada göster</button>' : ''}
+    <button class="dugme" data-gun>📊 Gün özeti</button>`);
+  $('#sayfa [data-gun]').onclick = () => gunSayfa(k.id);
   $('#sayfa [data-iz]').onclick = () => {
     izlenen = izlenen === k.id ? null : k.id; ciz(); kisiSayfa(id);
     if (izlenen && k.iz && k.iz.length > 1) {
@@ -754,7 +758,7 @@ function webKonumBaslat() {
     ilkGorunum();
     if (Date.now() - sonWebGonderim > 30000 && p.coords.accuracy < 150) {
       sonWebGonderim = Date.now();
-      api('/konum', { method: 'POST', govde: { lat: benimKonum.lat, lon: benimKonum.lon, acc: p.coords.accuracy } }).catch(() => { });
+      api('/konum', { method: 'POST', govde: { lat: benimKonum.lat, lon: benimKonum.lon, acc: p.coords.accuracy, alt: p.coords.altitude, vel: p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : null } }).catch(() => { });
     }
   }, () => { }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
 }
@@ -764,6 +768,8 @@ $('#menu-ac').onclick = () => {
   const yon = !!yMod();
   sayfaAc(`<b>Menü</b>${kimlik && kimlik.grup ? `<p class="alt" style="margin:6px 0">Grup: <b>${esc((veri && veri.grup && veri.grup.ad) || kimlik.grupAd || '')}</b> · kod <b style="letter-spacing:2px">${esc(kimlik.grup)}</b></p>` : ''}
     <button class="dugme tam" data-a="davet">📨 Arkadaş davet et</button>
+    <button class="dugme tam" data-a="gun">📊 Gün özetim</button>
+    <button class="dugme tam" data-a="karsilastir">🏆 Arkadaşlarla karşılaştır</button>
     <button class="dugme tam" data-a="merkezler">🏔 Kayak merkezleri (offline harita)</button>
     <button class="dugme tam" data-a="kurulum">⚙️ Kurulum adımları (OwnTracks, ana ekran)</button>
     <button class="dugme tam" data-a="bildirim">🔔 Bildirimleri aç</button>
@@ -775,9 +781,75 @@ $('#menu-ac').onclick = () => {
   s.querySelector('[data-a=bildirim]').onclick = () => bildirimAc(false);
   s.querySelector('[data-a=davet]').onclick = () => paylas('katil');
   s.querySelector('[data-a=merkezler]').onclick = () => merkezSayfa();
+  s.querySelector('[data-a=gun]').onclick = () => gunSayfa(kimlik.id);
+  s.querySelector('[data-a=karsilastir]').onclick = () => karsilastirSayfa();
   s.querySelector('[data-a=cik]').onclick = () => $('#kayit-sil').click();
   const y = s.querySelector('[data-a=yonetim]'); if (y) y.onclick = () => { s.classList.add('gizli'); location.hash = '#yonetim'; };
 };
+
+// ---------------- gün özeti / iniş analizi / karşılaştırma ----------------
+const HIZ_RENK = [[15, '#4fc3ff'], [30, '#36d39a'], [50, '#ffbf5e'], [Infinity, '#ff6b81']];
+const hizRengi = (v) => HIZ_RENK.find((h) => v < h[0])[1];
+const kmYaz = (m) => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m';
+const sureYaz = (sn) => { const d = Math.round(sn / 60); return d >= 60 ? Math.floor(d / 60) + ' sa ' + (d % 60) + ' dk' : d + ' dk'; };
+const saatYaz = (sn) => new Date(sn * 1000).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+let gunVeri = null;
+function gunCiz(secili) {
+  if (!haritaHazir) return;
+  const f = [];
+  if (gunVeri) {
+    const n = gunVeri.noktalar, k = secili != null ? gunVeri.ozet.kosular[secili] : null;
+    for (let i = 1; i < n.length; i++) {
+      const a = n[i - 1], b = n[i], dt = b[0] - a[0]; if (dt <= 0 || dt > 240) continue;
+      const v = mesafe({ lat: a[1], lon: a[2] }, { lat: b[1], lon: b[2] }) / dt * 3.6; if (v > 150) continue;
+      const ic = !k || (i > k.i && i <= k.j);
+      f.push({ type: 'Feature', properties: { renk: hizRengi(b[4] != null ? Math.max(b[4], v) : v), opak: ic ? 0.95 : 0.2 }, geometry: { type: 'LineString', coordinates: [[a[2], a[1]], [b[2], b[1]]] } });
+    }
+  }
+  harita.getSource('gun').setData({ type: 'FeatureCollection', features: f });
+}
+function gunSinir(i, j) { const b = new maplibregl.LngLatBounds(); gunVeri.noktalar.slice(i, j + 1).forEach((p) => b.extend([p[2], p[1]])); return b; }
+async function gunSayfa(id, gun) {
+  sayfaAc('<b>Gün özeti</b><p class="alt">Yükleniyor…</p>');
+  try { gunVeri = await api('/gun?id=' + encodeURIComponent(id) + (gun ? '&gun=' + gun : '')); } catch (e) { sayfaAc('<b>Gün özeti</b><p class="alt">' + esc(e.message) + '</p>'); return; }
+  const o = gunVeri.ozet, n = gunVeri.noktalar, bugun = new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+  const gunAdi = (g) => g === bugun ? 'Bugün' : new Date(g + 'T12:00:00Z').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' });
+  const kutu = (deger, ad) => `<div class="kart" style="padding:10px 12px;margin:0"><div style="font:600 20px 'IBM Plex Mono',monospace">${deger}</div><small class="alt">${ad}</small></div>`;
+  gunCiz(null);
+  if (n.length > 1) harita.fitBounds(gunSinir(0, n.length - 1), { padding: { top: 90, bottom: 380, left: 40, right: 40 }, maxZoom: 16 });
+  sayfaAc(`<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(gunVeri.ad)} · gün özeti</b><button class="dugme" data-kapat>Kapat</button></div>
+    ${gunVeri.gunler.length > 1 ? `<div style="display:flex;gap:6px;margin:8px 0;overflow-x:auto">${gunVeri.gunler.slice().reverse().map((g) => `<button class="dugme${g === gunVeri.gun ? ' ana' : ''}" data-gunsec="${g}">${gunAdi(g)}</button>`).join('')}</div>` : ''}
+    ${n.length < 2 ? '<p class="alt">Bu gün için kayıt yok. Takip açıkken kaydedilir.</p>' : `
+    <p class="alt" style="margin:6px 0 10px">${saatYaz(o.ilk)} – ${saatYaz(o.son)}${o.dikey == null ? ' · yükseklik bilgisi yok, inişler hızdan ayrıldı' : ''}</p>
+    <div class="izgara">${kutu(o.inis, 'iniş')}${kutu(o.lift, 'lift')}${kutu(kmYaz(o.mesafe), 'kayılan mesafe')}${kutu(o.maks + ' km/sa', 'en yüksek hız')}${kutu(o.dikey != null ? o.dikey + ' m' : '–', 'toplam iniş yüksekliği')}${kutu(o.ort + ' km/sa', 'ortalama hız')}${kutu(sureYaz(o.sure), 'kayış süresi')}${kutu(o.yuksek != null ? o.yuksek + ' m' : '–', 'en yüksek nokta')}</div>
+    <div style="display:flex;gap:10px;margin:12px 0 4px;font-size:12px;flex-wrap:wrap" class="alt">${HIZ_RENK.map((h, i) => `<span><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:${h[1]};vertical-align:middle"></span> ${i ? HIZ_RENK[i - 1][0] : 0}${h[0] === Infinity ? '+' : '–' + h[0]} km/sa</span>`).join('')}</div>
+    ${o.kosular.length ? '<b style="display:block;margin-top:10px">İnişler</b>' + o.kosular.map((k, i) => `<div class="satir" data-kosu="${i}" style="cursor:pointer"><div class="renk" style="background:${hizRengi(k.maks)}">${i + 1}</div><div class="ic"><b>${saatYaz(k.bas)} · ${kmYaz(k.mesafe)}</b><small>en yüksek ${k.maks} km/sa${k.dikey != null ? ' · ' + k.dikey + ' m iniş' : ''} · ${sureYaz(k.son - k.bas)}</small></div></div>`).join('') : ''}`}`);
+  const s = $('#sayfa');
+  s.querySelector('[data-kapat]').onclick = () => { gunVeri = null; gunCiz(); s.classList.add('gizli'); };
+  s.querySelectorAll('[data-gunsec]').forEach((b) => b.onclick = () => gunSayfa(id, b.dataset.gunsec));
+  s.querySelectorAll('[data-kosu]').forEach((el) => el.onclick = () => {
+    const k = o.kosular[+el.dataset.kosu]; gunCiz(+el.dataset.kosu);
+    s.querySelectorAll('[data-kosu]').forEach((x) => x.style.background = x === el ? 'var(--ust)' : '');
+    harita.fitBounds(gunSinir(k.i, k.j), { padding: { top: 90, bottom: 380, left: 40, right: 40 }, maxZoom: 16.5 });
+  });
+}
+async function karsilastirSayfa() {
+  sayfaAc('<b>Karşılaştır</b><p class="alt">Yükleniyor…</p>');
+  let v; try { v = await api('/ozetler'); } catch (e) { sayfaAc('<b>Karşılaştır</b><p class="alt">' + esc(e.message) + '</p>'); return; }
+  const olcu = { maks: ['En hızlı', (o) => o.maks + ' km/sa'], inis: ['En çok iniş', (o) => o.inis + ' iniş'], mesafe: ['En uzun mesafe', (o) => kmYaz(o.mesafe)], dikey: ['En çok yükseklik', (o) => o.dikey != null ? o.dikey + ' m' : '–'], sure: ['En uzun kayış', (o) => sureYaz(o.sure)] };
+  let sec = karsilastirSayfa.sec || 'maks';
+  const ciz2 = () => {
+    karsilastirSayfa.sec = sec;
+    const l = [...v.liste].sort((a, b) => (b.ozet[sec] ?? -1) - (a.ozet[sec] ?? -1));
+    sayfaAc(`<b>Bugün · karşılaştır</b>
+      <div style="display:flex;gap:6px;margin:8px 0;overflow-x:auto">${Object.entries(olcu).map(([k, o]) => `<button class="dugme${k === sec ? ' ana' : ''}" data-olcu="${k}" style="white-space:nowrap">${o[0]}</button>`).join('')}</div>
+      ${l.length ? l.map((k, i) => `<div class="satir" data-kim="${k.id}" style="cursor:pointer"><div style="width:26px;text-align:center;font-weight:700">${['🥇', '🥈', '🥉'][i] || i + 1}</div><div class="renk" style="background:${k.renk}"></div><div class="ic"><b>${esc(k.ad)}${k.id === kimlik.id ? ' (sen)' : ''}</b><small>${k.ozet.inis} iniş · ${kmYaz(k.ozet.mesafe)} · en yüksek ${k.ozet.maks} km/sa</small></div><b style="font-family:'IBM Plex Mono',monospace">${olcu[sec][1](k.ozet)}</b></div>`).join('') : '<p class="alt">Bugün henüz kimsenin kaydı yok.</p>'}
+      <p class="alt">Gizlenenler listede görünmez. Kişiye dokun: gün özeti.</p>`);
+    document.querySelectorAll('#sayfa [data-olcu]').forEach((b) => b.onclick = () => { sec = b.dataset.olcu; ciz2(); });
+    document.querySelectorAll('#sayfa [data-kim]').forEach((b) => b.onclick = () => gunSayfa(b.dataset.kim));
+  };
+  ciz2();
+}
 
 async function merkezSayfa() {
   sayfaAc('<b>Kayak merkezleri</b><p class="alt">Yükleniyor…</p>');
