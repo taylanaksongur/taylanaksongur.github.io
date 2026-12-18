@@ -149,7 +149,7 @@ $('#grup-kur').onclick = async () => {
   const var_ = gruplar.find((x) => x.grup === g);
   if (var_) { if (!kimlik || kimlik.id !== var_.id) grupGec(var_.id); return; }
   $('#kod').value = g; $('#kod').dispatchEvent(new Event('input'));
-  if (kimlik) location.hash = '#giris';
+  location.hash = '#giris';
 })();
 $('#giris-geri').onclick = () => { location.hash = ''; yonlendir(); };
 
@@ -1001,7 +1001,7 @@ function gizliUygula(g) {
 
 // Sayfa açıkken web konumu (OwnTracks'e yedek)
 function webKonumBaslat() {
-  if (izleyici != null || benGizli || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
+  if (!kimlik || izleyici != null || benGizli || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
   izleyici = navigator.geolocation.watchPosition((p) => {
     benimKonum = { lat: p.coords.latitude, lon: p.coords.longitude };
     ilkGorunum();
