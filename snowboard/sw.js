@@ -1,5 +1,5 @@
 /* Aksi Kayak service worker: offline harita + bildirim. */
-const SURUM = 'kayak-v26';
+const SURUM = 'kayak-v27';
 const SUNUCU = (self.location.search.match(/sunucu=([^&]+)/) || [])[1] ? decodeURIComponent(self.location.search.match(/sunucu=([^&]+)/)[1]) : 'https://aksi.aksisystems.workers.dev';
 const KABUK = ['./', 'uygulama.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'kutuphane/maplibre-gl.mjs', 'kutuphane/maplibre-gl-worker.mjs', 'kutuphane/maplibre-gl.css', 'kutuphane/pmtiles.js', 'kutuphane/basemaps.js',
@@ -53,7 +53,7 @@ self.addEventListener('push', (e) => {
           const c = await fetch(taban + '/bildirim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ e: sub && sub.endpoint }) });
           if (!c.ok) continue;
           const v = await c.json();
-          if (v && v.zaman) { m = Object.assign(m, v); break; }
+          if (v && v.zaman && (!m.zaman || v.zaman > m.zaman)) m = Object.assign({}, m, v);   // birden çok grupta: en yeni bildirim
         } catch { }
       }
     } catch { }

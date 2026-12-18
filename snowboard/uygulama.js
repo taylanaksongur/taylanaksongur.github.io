@@ -24,8 +24,9 @@ const ls = {
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const ANDROID = /Android/.test(navigator.userAgent);
 // Kayak iOS uygulaması içinde mi? (uygulama konumu arka planda kendisi gönderir; OwnTracks gerekmez)
-const UYGULAMA = !!(window.KAYAK_UYGULAMA && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kayak);
-const yerel = (m) => { try { window.webkit.messageHandlers.kayak.postMessage(m); } catch { } };
+const ANDROID_UYG = !!(window.KayakAndroid && window.KayakAndroid.postMessage);   // Snowbud Android uygulaması
+const UYGULAMA = ANDROID_UYG || !!(window.KAYAK_UYGULAMA && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.kayak);
+const yerel = (m) => { try { if (ANDROID_UYG) window.KayakAndroid.postMessage(JSON.stringify(m)); else window.webkit.messageHandlers.kayak.postMessage(m); } catch { } };
 let uygulamaDurum = null;
 window.kayakUygulamaDurum = (d) => { uygulamaDurum = d; if (typeof takipCiz === 'function') takipCiz(); };
 const KURULU = UYGULAMA || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -1037,7 +1038,7 @@ $('#menu-ac').onclick = () => {
     <div class="kart" style="padding:4px 12px;margin:0">
       ${UYGULAMA && 'dusme' in ud ? ayarSatir('dusme', 'uyari', 'Düşme algılama', 'Sert düşüş + hareketsizlikte sorar; cevap yoksa gruba acil uyarı.', '#ff6b81', `<span class="anahtar${ud.dusme ? ' acik' : ''}"></span>`) : ''}
       ${UYGULAMA ? (ud.konumIzni && ud.konumIzni !== 'her-zaman' ? ayarSatir('izin', 'pin', 'Konum izni: Her Zaman', 'Telefon cebindeyken de görünmen için gerekli.', '#ffbf5e', '<span class="rozet bekliyor">Aç</span>') : '')
-        : ayarSatir('arkaplan', 'telefon', 'Arka planda konum', IOS ? 'iPhone: Snowbud uygulamasını kur.' : 'Android: OwnTracks ile bağla.', '#4fc3ff')}
+        : ayarSatir('arkaplan', 'telefon', 'Arka planda konum', IOS ? 'iPhone: Snowbud uygulamasını kur.' : 'Android: Snowbud uygulamasını kur.', '#4fc3ff')}
       ${!(UYGULAMA && ud.bildirim) ? ayarSatir('bildirim', 'zil', 'Bildirimler', 'Buluşma, acil ve sohbet uyarıları', '#ffbf5e') : ''}
       ${!UYGULAMA ? ayarSatir('bildirim-test', 'zil', 'Test bildirimi gönder', 'Bildirim bu telefona geliyor mu dene', '#36d39a') : ''}
       ${yon ? ayarSatir('yonetim', 'ayar', 'Grup yönetimi', 'Üyeler, onaylar, saatler, paylaşım', '#4a63ff') : ''}
@@ -1083,7 +1084,8 @@ function arkaplanSayfa() {
   sayfaAc(`<b style="font-size:18px">Arka planda konum</b>
     <p class="alt" style="margin:4px 0 10px">Sayfa kapalıyken de grubun seni görmesi için:</p>
     ${IOS ? `<a class="dugme ana tam" href="/Aksi/kayak-yukle/">iPhone: Snowbud uygulamasını kur</a><p class="alt">Cihazı kayıtlı telefonlara kurulur. Kayıtlı değilsen grup yöneticisine yaz.</p>` : ''}
-    ${!IOS ? `<a class="dugme ana tam" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=org.owntracks.android">1. OwnTracks'i indir</a>
+    ${!IOS ? `<a class="dugme ana tam" href="/Aksi/kayak-yukle/">Android: Snowbud uygulamasını kur</a><p class="alt">Uygulama konumu arka planda kendisi gönderir. Kuramıyorsan OwnTracks ile de olur:</p>
+      <a class="dugme tam" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=org.owntracks.android">1. OwnTracks'i indir</a>
       <a class="dugme tam" ${onayli ? `href="${otLinki()}"` : 'disabled'}>2. OwnTracks'i bağla</a><p class="alt">Bağlarken “İçe aktar”a dokun, konum iznini “Her zaman” ver. Takip modunu buradan seçersin, OwnTracks kendisi uyar.</p>` : ''}`);
 }
 
@@ -1265,7 +1267,7 @@ const PAYLAS = {
     return { url: location.origin + '/snowboard/' + (kod ? '?g=' + kod : ''), metin: `🏂 ${ad}: kayarken birbirimizi haritada görelim. Linke gir, adını yaz${kod ? ` (davet kodu: ${kod})` : ''}.` };
   },
   udid: { url: location.origin + '/Aksi/kayak-yukle/udid.html', metin: '📱 iPhone kullananlar: Snowbud uygulaması için telefonunu kaydet (1 dk). Safari ile aç → adını yaz → Cihazımı kaydet → Ayarlar → Profil İndirildi → Yükle.' },
-  yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Snowbud uygulaması hazır. iPhone\'da Safari ile aç → Yükle. (Önce cihaz kaydı yapanlar kurabilir.)' },
+  yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Snowbud uygulaması hazır. iPhone: Safari ile aç → Yükle (önce cihaz kaydı yapanlar kurabilir). Android: aç → İndir → kur.' },
 };
 async function paylas(tur) {
   const p = PAYLAS[tur];
