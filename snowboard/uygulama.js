@@ -346,6 +346,7 @@ async function uyduIndirSor() {
   }
   let zMax = 17, karolar = uyduKarolari(b, 12, zMax);
   while (karolar.length > 2500 && zMax > 14) karolar = uyduKarolari(b, 12, --zMax);
+  if (karolar.length > 4000) { bildir('Bölge çok geniş. Haritayı kayak merkezine yakınlaştırıp tekrar dene.', 4500); return; }
   const mb = Math.max(1, Math.round(karolar.length * 22 / 1024));
   const ad = m ? m.ad : 'görünen bölge';
   const c = await secimSor(`Çevrimdışı uydu haritası · ${ad}\n~${mb} MB indirilecek (${karolar.length} parça). Dağda internet yokken de uydu görünümü açılır. Wi‑Fi'de indirmen önerilir.`, [{ ad: 'İndir (~' + mb + ' MB)', deger: 'indir' }]);
