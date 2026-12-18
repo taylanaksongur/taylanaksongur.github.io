@@ -145,14 +145,44 @@ $('#grup-kur').onclick = async () => {
   $('#grup-kur').disabled = false;
 };
 (() => {
-  const g = (new URLSearchParams(location.search).get('g') || '').toUpperCase(); if (!g) return;
+  const q = new URLSearchParams(location.search);
+  const g = (q.get('g') || '').toUpperCase(); if (!g) return;
+  const a = (q.get('a') || '').toUpperCase();
   history.replaceState(null, '', location.pathname + location.hash);
+  // Aktarım bağlantısı (?g=GRUP&a=KOD): diğer cihazdaki kişi olarak gir.
+  if (a) { $('#kod').value = g; $('#aktar-kod').value = a; $('#aktar-kutu').classList.remove('gizli'); location.hash = '#giris'; setTimeout(() => $('#aktar-al').click(), 300); return; }
   const var_ = gruplar.find((x) => x.grup === g);
   if (var_) { if (!kimlik || kimlik.id !== var_.id) grupGec(var_.id); return; }
   $('#kod').value = g; $('#kod').dispatchEvent(new Event('input'));
   location.hash = '#giris';
 })();
 $('#giris-geri').onclick = () => { location.hash = ''; yonlendir(); };
+// Başka cihazdan aynı kişi olarak gir (aynı adla ikinci kişi açılmasın, yöneticilik korunsun).
+$('#aktar-ac').onclick = () => { $('#aktar-kutu').classList.toggle('gizli'); setTimeout(() => $('#aktar-kod').focus(), 50); };
+$('#aktar-al').onclick = async () => {
+  const kod = kodAl(), a = $('#aktar-kod').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('#aktar-hata').textContent = '';
+  if (!/^[A-Z0-9]{6}$/.test(kod)) { $('#aktar-hata').textContent = 'Önce yukarıya davet kodunu yaz (6 karakter).'; return; }
+  if (a.length !== 6) { $('#aktar-hata').textContent = 'Diğer cihazda gösterilen 6 karakterlik kodu yaz.'; return; }
+  $('#aktar-al').disabled = true;
+  try {
+    const v = await api('/aktarim/al', { method: 'POST', govde: { kod: a }, taban: SUNUCU + '/g/' + kod });
+    gruplar = gruplar.filter((x) => x.grup !== kod || x.id === v.id);
+    kimlikKoy(v, { grup: kod, ...(v.yonetici ? { yonetici: true } : {}) });
+    location.hash = ''; location.reload();
+  } catch (e) { $('#aktar-hata').textContent = e.message; }
+  $('#aktar-al').disabled = false;
+};
+async function cihazEkle() {
+  if (!kimlik || !kimlik.grup) { bildir('Bu grupta kullanılamıyor.'); return; }
+  try {
+    const { kod } = await api('/aktarim', { method: 'POST', govde: { anahtar: kimlik.anahtar } });
+    const url = location.origin + '/snowboard/?g=' + kimlik.grup + '&a=' + kod;
+    const c = await secimSor(`Başka cihazda sen olarak gir\n\nDiğer cihazda Snowbud'u aç → Gruba katıl → “Başka cihazımda zaten üyeyim”\n\nDavet kodu: ${kimlik.grup}\nAktarım kodu: ${kod}\n\n10 dakika geçerli, bir kez kullanılır. Kimseyle paylaşma.`, [{ ad: 'Kodu kopyala', deger: 'kopyala' }, { ad: 'Bağlantıyı paylaş (kendine)', deger: 'paylas' }]);
+    if (c === 'kopyala') { try { await navigator.clipboard.writeText(kod); bildir('Kopyalandı: ' + kod); } catch { bildir('Kod: ' + kod, 8000); } }
+    if (c === 'paylas') { try { if (navigator.share) await navigator.share({ url }); else { await navigator.clipboard.writeText(url); bildir('Bağlantı kopyalandı'); } } catch { } }
+  } catch (e) { bildir(e.message, 5000); }
+}
 
 // ---------------- 2. onay bekleme ----------------
 function otLinki() {
@@ -1041,6 +1071,7 @@ $('#menu-ac').onclick = () => {
         : ayarSatir('arkaplan', 'telefon', 'Arka planda konum', IOS ? 'iPhone: Snowbud uygulamasını kur.' : 'Android: Snowbud uygulamasını kur.', '#4fc3ff')}
       ${!(UYGULAMA && ud.bildirim) ? ayarSatir('bildirim', 'zil', 'Bildirimler', 'Buluşma, acil ve sohbet uyarıları', '#ffbf5e') : ''}
       ${!UYGULAMA ? ayarSatir('bildirim-test', 'zil', 'Test bildirimi gönder', 'Bildirim bu telefona geliyor mu dene', '#36d39a') : ''}
+      ${kimlik && kimlik.grup ? ayarSatir('cihaz-ekle', 'telefon', 'Başka cihazda aç', 'Uygulamada ya da başka telefonda aynı kişi olarak gir', '#4fc3ff') : ''}
       ${yon ? ayarSatir('yonetim', 'ayar', 'Grup yönetimi', 'Üyeler, onaylar, saatler, paylaşım', '#4a63ff') : ''}
       ${ayarSatir('cik', 'cikis', 'Bu gruptan çık', '', '#ff6b81')}
     </div>
@@ -1061,6 +1092,7 @@ $('#menu-ac').onclick = () => {
   on('izin', () => yerel({ tur: 'ayarlar' }));
   on('arkaplan', arkaplanSayfa);
   on('bildirim', () => bildirimAc(false));
+  on('cihaz-ekle', () => { kapat(); cihazEkle(); });
   on('bildirim-test', async () => { try { await api('/bildirim-test', { method: 'POST' }); bildir('Gönderildi, birkaç saniye içinde gelmeli.', 4000); } catch (e) { bildir(e.message, 5000); } });
   on('yonetim', () => { kapat(); location.hash = '#yonetim'; });
   on('cik', grubuBirakSor);

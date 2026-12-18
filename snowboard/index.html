@@ -214,6 +214,14 @@ body.misafir #misafir-katil{display:flex;position:absolute;left:16px;right:16px;
    <input id="ad" type="text" maxlength="24" autocomplete="name" placeholder="Taylan">
    <div class="hata" id="giris-hata"></div>
    <button class="dugme ana tam" id="katil">Katıl</button>
+   <button class="dugme tam" id="aktar-ac" style="margin-top:8px">Başka cihazımda zaten üyeyim</button>
+   <div class="gizli" id="aktar-kutu">
+    <p class="alt">Diğer cihazında Menü → <b>Başka cihazda aç</b>'a dokun; çıkan kodu buraya yaz. Aynı kişi olarak girersin, yöneticiliğin korunur.</p>
+    <label class="etiket" for="aktar-kod">Aktarım kodu</label>
+    <input id="aktar-kod" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7Q2MX" style="text-transform:uppercase;letter-spacing:6px;font-family:ui-monospace,Menlo,monospace">
+    <div class="hata" id="aktar-hata"></div>
+    <button class="dugme ana tam" id="aktar-al">Bu cihazda gir</button>
+   </div>
   </div>
   <div class="kart">
    <b>Yeni grup kur</b>
