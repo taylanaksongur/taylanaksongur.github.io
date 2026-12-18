@@ -192,6 +192,16 @@ body.misafir #misafir-katil{display:flex;position:absolute;left:16px;right:16px;
 .mesaj.basili{transform:scale(.97);opacity:.8}
 .dugme svg,.grup-kart .dugmeler svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .grup-satir .grup-ikon svg,.grup-ikon svg{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* ---- cam görünüm (koyu cam): harita üstündeki düğmeler arkayı bulanık gösterir, kenarda ince ışık ---- */
+.hap,#uydu-dugme,#beni-ortala,.alt-cubuk{background:linear-gradient(160deg,rgba(40,50,110,.42),rgba(15,20,48,.38));-webkit-backdrop-filter:blur(14px) saturate(185%);backdrop-filter:blur(14px) saturate(185%);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 28px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.hap{position:relative}
+.hap::before,#uydu-dugme::before,#beni-ortala::before,.alt-cubuk::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 70% at 25% -10%,rgba(255,255,255,.38),transparent 55%),radial-gradient(90% 50% at 85% 115%,rgba(255,255,255,.14),transparent 60%)}
+.hap::after,#uydu-dugme::after,#beni-ortala::after,.alt-cubuk::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1.5px;background:linear-gradient(150deg,rgba(255,255,255,.8),rgba(255,255,255,.05) 35%,rgba(255,255,255,0) 60%,rgba(255,255,255,.4));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.hap>*,.alt-cubuk>button,#uydu-dugme>*,#beni-ortala>*{position:relative;z-index:1}
+.isaret .ad{background:linear-gradient(160deg,rgba(40,50,110,.5),rgba(15,20,48,.45));-webkit-backdrop-filter:blur(10px) saturate(170%);backdrop-filter:blur(10px) saturate(170%);border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+#acil-dugme{background:linear-gradient(160deg,rgba(255,140,158,.95),rgba(255,90,115,.8));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 4px rgba(255,107,129,.18)}
+#bas-konus .pt{background:linear-gradient(160deg,rgba(120,140,255,.97),rgba(74,99,255,.8));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(74,99,255,.45),0 0 0 3px rgba(255,255,255,.18)}
+body.misafir #misafir-katil{background:linear-gradient(160deg,rgba(120,140,255,.95),rgba(74,99,255,.8));-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 24px rgba(0,0,0,.4)}
 </style>
 </head>
 <body>
