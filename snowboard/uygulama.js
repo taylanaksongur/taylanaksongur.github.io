@@ -1,4 +1,4 @@
-/* Aksi Kayak — Sarıkamış grup konum haritası.
+/* Snowbud (Aksi Kayak) — Sarıkamış grup konum haritası.
    Konum arka planda OwnTracks'ten gelir; bu sayfa haritayı gösterir, açıkken web konumunu da yollar. */
 import * as maplibregl from './kutuphane/maplibre-gl.mjs';
 
@@ -93,7 +93,13 @@ function yonlendir() {
 addEventListener('hashchange', yonlendir);
 
 // ---------------- 1. katılım ----------------
-function swTaban() { try { caches.open('kayak-ayar').then((c) => c.put('/snowboard/__taban', new Response(TABAN()))); } catch { } }
+function swTaban() {
+  try {
+    const hepsi = [TABAN(), ...gruplar.map((g) => SUNUCU + (g.grup ? '/g/' + g.grup : ''))];
+    caches.open('kayak-ayar').then((c) => { c.put('/snowboard/__taban', new Response(TABAN())); c.put('/snowboard/__tabanlar', new Response(JSON.stringify([...new Set(hepsi)]))); });
+  } catch { }
+}
+if (kimlik) setTimeout(swTaban, 0);
 function kimlikKoy(v, ek) { kimlik = { id: v.id, anahtar: v.anahtar, ad: v.ad, ...ek }; kimlikKaydet(); swTaban(); }
 const kodAl = () => $('#kod').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 $('#katil').onclick = async () => {
@@ -160,7 +166,7 @@ async function benYenile() {
   try {
     benBilgi = await api('/ben');
     if (kimlik && (!!benBilgi.yonetici !== !!kimlik.yonetici || (benBilgi.grup && benBilgi.grup.ad !== kimlik.grupAd))) { kimlik.yonetici = !!benBilgi.yonetici; kimlik.grupAd = benBilgi.grup && benBilgi.grup.ad; kimlikKaydet(); }
-    uygulamayaKimlik(); return benBilgi;
+    uygulamayaKimlik(); if (benBilgi.durum === 'onayli') bildirimSessizYenile(); return benBilgi;
   }
   catch (e) {
     if (e.durum === 401) { // kayıt silinmiş / reddedilmiş
@@ -228,6 +234,19 @@ async function bildirimAc(yonetici) {
   } catch (e) { bildir('Bildirim açılamadı: ' + e.message, 5000); }
 }
 
+// İzin önceden verildiyse aboneliği bu gruba da sessizce kaydet (grup değişince bildirim kopmasın).
+let sessizAbone = false;
+async function bildirimSessizYenile() {
+  if (sessizAbone || UYGULAMA || !('serviceWorker' in navigator) || !('PushManager' in window) || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  sessizAbone = true;
+  try {
+    const kayit = await navigator.serviceWorker.ready;
+    let sub = await kayit.pushManager.getSubscription();
+    if (!sub) { const { anahtar } = await api('/vapid'); sub = await kayit.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(anahtar) }); }
+    await api('/push', { method: 'POST', govde: { sub: sub.toJSON() } });
+  } catch { }
+}
+
 // ---------------- 3. harita ----------------
 let harita = null, haritaHazir = false, yenileZaman = null, izlenen = null, tumIzler = false;
 const isaretler = new Map(), olayIsaretleri = new Map();
@@ -276,7 +295,7 @@ async function merkezHaritaya(id) {
   if (!pm) { indirilen.delete(id); ls.koy('kayak-indirilen', [...indirilen]); return; }
   pmProtokol.add(new pmtiles.PMTiles(new pmtiles.FileSource(new File([pm], id + '.pmtiles'))));
   harita.addSource('m-' + id, { type: 'vector', url: 'pmtiles://' + id + '.pmtiles', attribution: '© OpenStreetMap · Protomaps' });
-  for (const l of basemaps.layers('m-' + id, basemaps.namedFlavor('dark'), { lang: 'tr' })) if (l.type !== 'background') harita.addLayer({ ...l, id: 'm-' + id + '-' + l.id }, 'pist-alan');
+  for (const l of basemaps.layers('m-' + id, basemaps.namedFlavor('dark'), { lang: 'tr' })) if (l.type !== 'background') harita.addLayer({ ...l, id: 'm-' + id + '-' + l.id, layout: { ...(l.layout || {}), visibility: uyduAcik ? 'none' : 'visible' } }, 'pist-alan');
   haritadaki.add(id);
   try { pistVerisi.set(id, JSON.parse(pist)); } catch { }
   pistleriBirlestir();
@@ -290,6 +309,63 @@ async function grupMerkeziHazirla() {
     bildir('Grubun kayak merkezi haritası indiriliyor…', 3000);
     try { await merkezIndir(id); bildir('Harita indirildi ✓ İnternetsiz de açılır.'); } catch (e) { bildir(e.message, 4000); return; }
   }
+}
+
+// ---------------- uydu görünümü ----------------
+const UYDU_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+let uyduAcik = !!ls.al('kayak-uydu');
+function uyduAyarla(acik) {
+  uyduAcik = acik; ls.koy('kayak-uydu', acik);
+  const d = $('#uydu-dugme'); if (d) { d.classList.toggle('acik', acik); d.setAttribute('aria-label', acik ? 'Harita görünümü' : 'Uydu görünümü'); }
+  if (!haritaHazir) return;
+  for (const l of harita.getStyle().layers) {
+    if (l.id === 'uydu') harita.setLayoutProperty(l.id, 'visibility', acik ? 'visible' : 'none');
+    else if (l.id === 'genel' || l.id.startsWith('m-')) harita.setLayoutProperty(l.id, 'visibility', acik ? 'none' : 'visible');
+  }
+  if (acik && !navigator.onLine && !uyduIndirildi()) bildir('İnternet yok: uydu için önce çevrimdışı uydu haritasını indir (Menü → Uydu indir).', 4500);
+}
+const uyduKayit = () => ls.al('kayak-uydu-indirilen') || null;   // { id, karo, mb, tarih }
+const uyduIndirildi = () => { const k = uyduKayit(); return !!(k && k.id === (grupMerkezi() || 'harita')); };
+function uyduKarolari(b, zMin, zMax) {
+  const x = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
+  const y = (lat, z) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z); };
+  const l = [];
+  for (let z = zMin; z <= zMax; z++) for (let i = x(b[0], z); i <= x(b[2], z); i++) for (let j = y(b[3], z); j <= y(b[1], z); j++) l.push(UYDU_URL.replace('{z}', z).replace('{y}', j).replace('{x}', i));
+  return l;
+}
+async function uyduIndirSor() {
+  const id = grupMerkezi() || 'harita', m = merkezBul(id);
+  let b = m ? m.bbox : null;
+  if (!b && harita) { const s = harita.getBounds(); b = [s.getWest(), s.getSouth(), s.getEast(), s.getNorth()]; }
+  if (!b) { bildir('Önce haritayı aç.'); return; }
+  const k = uyduKayit();
+  if (k && k.id === id) {
+    const c = await secimSor('Uydu haritası indirili (' + k.mb + ' MB). İnternetsiz de uydu görünümü açılır.', [{ ad: 'Yeniden indir', deger: 'indir' }, { ad: 'Sil (' + k.mb + ' MB yer açar)', deger: 'sil', tehlike: true }]);
+    if (c === 'sil') { await caches.delete('kayak-uydu'); ls.sil('kayak-uydu-indirilen'); bildir('Uydu haritası silindi'); return; }
+    if (c !== 'indir') return;
+  }
+  let zMax = 17, karolar = uyduKarolari(b, 12, zMax);
+  while (karolar.length > 2500 && zMax > 14) karolar = uyduKarolari(b, 12, --zMax);
+  const mb = Math.max(1, Math.round(karolar.length * 22 / 1024));
+  const ad = m ? m.ad : 'görünen bölge';
+  const c = await secimSor(`Çevrimdışı uydu haritası · ${ad}\n~${mb} MB indirilecek (${karolar.length} parça). Dağda internet yokken de uydu görünümü açılır. Wi‑Fi'de indirmen önerilir.`, [{ ad: 'İndir (~' + mb + ' MB)', deger: 'indir' }]);
+  if (c !== 'indir') return;
+  if (!navigator.onLine) { bildir('İnternet yok.'); return; }
+  const depo = await caches.open('kayak-uydu');
+  let bitti = 0, hata = 0, boyut = 0, i = 0;
+  const is = async () => {
+    while (i < karolar.length) {
+      const u = karolar[i++];
+      try {
+        if (!(await depo.match(u))) { const r = await fetch(u, { mode: 'cors' }); if (!r.ok) throw 0; const bl = await r.clone().blob(); boyut += bl.size; await depo.put(u, r); }
+      } catch { hata++; }
+      if (++bitti % 50 === 0) bildir('Uydu indiriliyor… %' + Math.round(bitti / karolar.length * 100), 4000);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, is));
+  const gercek = Math.max(1, Math.round(boyut / 1048576)) || mb;
+  ls.koy('kayak-uydu-indirilen', { id, karo: karolar.length, mb: gercek, tarih: Date.now() });
+  bildir(hata ? `Uydu indirildi (${hata} parça eksik, tekrar indirebilirsin)` : 'Uydu haritası indirildi ✓ İnternetsiz de açılır.', 4500);
 }
 
 async function haritaKur() {
@@ -306,9 +382,10 @@ async function haritaKur() {
       gun: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       kuyruk: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       // İndirilmemiş yerler: internetten koyu dünya haritası. İndirilen merkezlerin offline vektör haritası üstte.
-      genel: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap' },
+      genel: { type: 'raster', tiles: ['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png', 'https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png', 'https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap · © CARTO' },
+      uydu: { type: 'raster', tiles: [UYDU_URL], tileSize: 256, maxzoom: 18, attribution: 'Uydu: Esri, Maxar, Earthstar Geographics' },
     },
-    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel', paint: { 'raster-brightness-max': 0.55, 'raster-saturation': -0.55, 'raster-contrast': 0.1, 'raster-hue-rotate': 200 } }],
+    layers: [{ id: 'zemin', type: 'background', paint: { 'background-color': '#141a3a' } }, { id: 'genel', type: 'raster', source: 'genel', layout: { visibility: uyduAcik ? 'none' : 'visible' } }, { id: 'uydu', type: 'raster', source: 'uydu', layout: { visibility: uyduAcik ? 'visible' : 'none' }, paint: { 'raster-brightness-max': 0.9 } }],
   };
   const zorluk = ['match', ['get', 'piste:difficulty'], 'novice', '#36d39a', 'easy', '#4fc3ff', 'intermediate', '#ff6b81', 'advanced', '#e8ecff', 'expert', '#ffbf5e', 'freeride', '#ffbf5e', '#4fc3ff'];
   stil.layers.push(
@@ -594,7 +671,7 @@ async function takipSec(mod) {
 $('#takip-dugme').onclick = () => {
   sayfaAc(`<b style="font-size:18px">Konum takibi</b><p class="alt" style="margin:4px 0 0">Grubun seni nasıl göreceğini seç.</p>
     ${Object.entries(TAKIP).map(([k, t]) => `<button class="secenek${k === benTakip ? ' secili' : ''}" data-mod="${k}" style="--r:${t.renk}"><span class="ik">${ik(k)}</span><span class="ic"><b>${t.ad}</b><small>${t.metin}</small><span class="pil" style="color:${t.renk}">${t.pil}</span></span><span class="tik"></span></button>`).join('')}
-    ${!UYGULAMA ? `<p class="alt" style="margin-top:14px">Telefon cebindeyken de çalışması için ${IOS ? '<a href="/Aksi/kayak-yukle/" style="color:var(--mavi)">Kayak uygulamasını</a> kullan.' : 'Menü → Arka planda konum.'}</p>` : ''}`);
+    ${!UYGULAMA ? `<p class="alt" style="margin-top:14px">Telefon cebindeyken de çalışması için ${IOS ? '<a href="/Aksi/kayak-yukle/" style="color:var(--mavi)">Snowbud uygulamasını</a> kullan.' : 'Menü → Arka planda konum.'}</p>` : ''}`);
   document.querySelectorAll('#sayfa [data-mod]').forEach((b) => b.onclick = () => { $('#sayfa').classList.add('gizli'); if (b.dataset.mod !== benTakip) takipSec(b.dataset.mod); });
 };
 takipCiz();
@@ -945,6 +1022,7 @@ $('#menu-ac').onclick = () => {
       ${karo('karsilastir', 'kupa', 'Karşılaştır', '#ffbf5e')}
       ${karo('bulusma', 'pin', 'Buluşalım', '#36d39a')}
       ${karo('merkezler', 'dag', 'Kayak merkezleri', '#a78bfa', indirilen.size ? indirilen.size + ' ✓' : '')}
+      ${karo('uydu-indir', 'katman', 'Uydu indir', '#4fc3ff', uyduIndirildi() ? '✓' : '')}
       ${karo('telsiz-ses', sessiz ? 'sessiz' : 'hoparlor', sessiz ? 'Telsiz sessiz' : 'Telsiz sesi açık', sessiz ? '#9aa3d6' : '#4a63ff')}
       ${karo('takip', benTakip, TAKIP[benTakip].ad, TAKIP[benTakip].renk)}
     </div>
@@ -952,8 +1030,9 @@ $('#menu-ac').onclick = () => {
     <div class="kart" style="padding:4px 12px;margin:0">
       ${UYGULAMA && 'dusme' in ud ? ayarSatir('dusme', 'uyari', 'Düşme algılama', 'Sert düşüş + hareketsizlikte sorar; cevap yoksa gruba acil uyarı.', '#ff6b81', `<span class="anahtar${ud.dusme ? ' acik' : ''}"></span>`) : ''}
       ${UYGULAMA ? (ud.konumIzni && ud.konumIzni !== 'her-zaman' ? ayarSatir('izin', 'pin', 'Konum izni: Her Zaman', 'Telefon cebindeyken de görünmen için gerekli.', '#ffbf5e', '<span class="rozet bekliyor">Aç</span>') : '')
-        : ayarSatir('arkaplan', 'telefon', 'Arka planda konum', IOS ? 'iPhone: Kayak uygulamasını kur.' : 'Android: OwnTracks ile bağla.', '#4fc3ff')}
+        : ayarSatir('arkaplan', 'telefon', 'Arka planda konum', IOS ? 'iPhone: Snowbud uygulamasını kur.' : 'Android: OwnTracks ile bağla.', '#4fc3ff')}
       ${!(UYGULAMA && ud.bildirim) ? ayarSatir('bildirim', 'zil', 'Bildirimler', 'Buluşma, acil ve sohbet uyarıları', '#ffbf5e') : ''}
+      ${!UYGULAMA ? ayarSatir('bildirim-test', 'zil', 'Test bildirimi gönder', 'Bildirim bu telefona geliyor mu dene', '#36d39a') : ''}
       ${yon ? ayarSatir('yonetim', 'ayar', 'Grup yönetimi', 'Üyeler, onaylar, saatler, paylaşım', '#4a63ff') : ''}
       ${ayarSatir('cik', 'cikis', 'Bu gruptan çık', '', '#ff6b81')}
     </div>
@@ -966,6 +1045,7 @@ $('#menu-ac').onclick = () => {
   on('karsilastir', karsilastirSayfa);
   on('bulusma', () => { kapat(); bulusmaBaslat(); });
   on('merkezler', merkezSayfa);
+  on('uydu-indir', () => { kapat(); uyduIndirSor(); });
   on('telsiz-ses', () => { ls.koy('kayak-telsiz-sessiz', !telsizSessiz()); bildir(telsizSessiz() ? 'Gelen telsiz sesleri çalmayacak' : 'Gelen telsiz sesleri çalacak'); $('#menu-ac').click(); });
   on('takip', () => $('#takip-dugme').click());
   on('dusme', () => { uygulamaDurum.dusme = !uygulamaDurum.dusme; yerel({ tur: 'dusme', acik: uygulamaDurum.dusme }); $('#menu-ac').click(); });
@@ -973,10 +1053,13 @@ $('#menu-ac').onclick = () => {
   on('izin', () => yerel({ tur: 'ayarlar' }));
   on('arkaplan', arkaplanSayfa);
   on('bildirim', () => bildirimAc(false));
+  on('bildirim-test', async () => { try { await api('/bildirim-test', { method: 'POST' }); bildir('Gönderildi, birkaç saniye içinde gelmeli.', 4000); } catch (e) { bildir(e.message, 5000); } });
   on('yonetim', () => { kapat(); location.hash = '#yonetim'; });
   on('cik', grubuBirakSor);
 };
 $('#grup-ac').onclick = () => gruplarSayfa();
+$('#uydu-dugme').onclick = () => uyduAyarla(!uyduAcik);
+uyduAyarla(uyduAcik);
 
 function gruplarSayfa() {
   sayfaAc(`<b style="font-size:18px">Gruplarım</b><p class="alt" style="margin:4px 0 6px">Konumun yalnız açık olan gruba gider.</p>
@@ -991,7 +1074,7 @@ function arkaplanSayfa() {
   const onayli = benBilgi && benBilgi.durum === 'onayli';
   sayfaAc(`<b style="font-size:18px">Arka planda konum</b>
     <p class="alt" style="margin:4px 0 10px">Sayfa kapalıyken de grubun seni görmesi için:</p>
-    ${IOS ? `<a class="dugme ana tam" href="/Aksi/kayak-yukle/">iPhone: Kayak uygulamasını kur</a><p class="alt">Cihazı kayıtlı telefonlara kurulur. Kayıtlı değilsen grup yöneticisine yaz.</p>` : ''}
+    ${IOS ? `<a class="dugme ana tam" href="/Aksi/kayak-yukle/">iPhone: Snowbud uygulamasını kur</a><p class="alt">TestFlight ile kurulur. Davet e-postası gelmediyse grup yöneticisine yaz.</p>` : ''}
     ${!IOS ? `<a class="dugme ana tam" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=org.owntracks.android">1. OwnTracks'i indir</a>
       <a class="dugme tam" ${onayli ? `href="${otLinki()}"` : 'disabled'}>2. OwnTracks'i bağla</a><p class="alt">Bağlarken “İçe aktar”a dokun, konum iznini “Her zaman” ver. Takip modunu buradan seçersin, OwnTracks kendisi uyar.</p>` : ''}`);
 }
@@ -1173,8 +1256,8 @@ const PAYLAS = {
     const ad = (yVeri && yVeri.grup && yVeri.grup.ad) || (kimlik && kimlik.grupAd) || 'Kayak';
     return { url: location.origin + '/snowboard/' + (kod ? '?g=' + kod : ''), metin: `🏂 ${ad}: kayarken birbirimizi haritada görelim. Linke gir, adını yaz${kod ? ` (davet kodu: ${kod})` : ''}.` };
   },
-  udid: { url: location.origin + '/Aksi/kayak-yukle/udid.html', metin: '📱 iPhone kullananlar: Kayak uygulaması için telefonunu kaydet (1 dk). Safari ile aç → adını yaz → Cihazımı kaydet → Ayarlar → Profil İndirildi → Yükle.' },
-  yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Kayak uygulaması hazır. iPhone\'da Safari ile aç → Yükle. (Önce cihaz kaydı yapanlar kurabilir.)' },
+  udid: { url: location.origin + '/Aksi/kayak-yukle/udid.html', metin: '📱 iPhone kullananlar: Snowbud uygulaması için telefonunu kaydet (1 dk). Safari ile aç → adını yaz → Cihazımı kaydet → Ayarlar → Profil İndirildi → Yükle.' },
+  yukle: { url: location.origin + '/Aksi/kayak-yukle/', metin: '⬇️ Snowbud uygulaması hazır. iPhone: TestFlight davetini kabul et, sonra bu sayfadan kur. Android: bu sayfadan uygulamayı indir.' },
 };
 async function paylas(tur) {
   const p = PAYLAS[tur];

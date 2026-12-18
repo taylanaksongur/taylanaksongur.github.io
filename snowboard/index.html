@@ -83,6 +83,13 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 .maplibregl-ctrl-attrib{font-size:10px;background:rgba(15,20,48,.7)!important;color:var(--soluk)}
 .maplibregl-ctrl-attrib a{color:var(--soluk)}
 .maplibregl-ctrl-bottom-right{bottom:calc(var(--alt) + 86px)}
+#uydu-dugme{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 184px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);display:grid;place-items:center;cursor:pointer;padding:0}
+#uydu-dugme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#uydu-dugme.acik{background:var(--vurgu);border-color:var(--vurgu)}
+#acilis{position:fixed;inset:0;z-index:100;background:var(--zemin);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s}
+#acilis img{width:112px;height:112px;border-radius:26px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#acilis b{font-size:28px;letter-spacing:.5px}
+#acilis.bitti{opacity:0;pointer-events:none}
 #beni-ortala{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 120px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);font-size:24px;display:grid;place-items:center;cursor:pointer}
 .rozet-sayi{position:absolute;top:4px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;background:var(--tehlike);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;padding:0 5px}
 #sohbet{position:absolute;inset:0;z-index:12;background:var(--zemin);display:flex;flex-direction:column;padding-top:var(--ust)}
@@ -174,7 +181,7 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 .secim{position:fixed;inset:0;z-index:60;background:rgba(5,8,22,.55);display:flex;align-items:flex-end;justify-content:center;padding:10px 10px calc(var(--alt) + 10px)}
 .secim .kutu2{width:100%;max-width:460px;display:flex;flex-direction:column;gap:8px}
 .secim .grup2{background:var(--p1);border:1px solid var(--cizgi);border-radius:18px;overflow:hidden}
-.secim .baslik2{padding:14px 16px;color:var(--soluk);font-size:13px;text-align:center;border-bottom:1px solid var(--cizgi)}
+.secim .baslik2{white-space:pre-line;padding:14px 16px;color:var(--soluk);font-size:13px;text-align:center;border-bottom:1px solid var(--cizgi)}
 .secim button{display:block;width:100%;min-height:54px;border:0;border-bottom:1px solid var(--cizgi);background:none;font-size:17px;font-weight:600;color:var(--mavi)}
 .secim .grup2 button:last-child{border-bottom:0}
 .secim button.tehlike{color:var(--tehlike)}
@@ -185,6 +192,8 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 </style>
 </head>
 <body>
+<div id="acilis"><img src="icon-512.png" alt=""><b>Snowbud</b></div>
+<script>setTimeout(function(){var a=document.getElementById('acilis');a.classList.add('bitti');setTimeout(function(){a.remove()},500)},900)</script>
 
 <!-- 1. Katılım -->
 <section id="giris" class="ekran gizli">
@@ -245,6 +254,7 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
   <button id="takip-dugme"></button>
   <button id="acil-dugme" aria-label="Acil (2 saniye basılı tut)"><i></i><svg viewBox="0 0 24 24"><path d="M7 18v-6a5 5 0 1 1 10 0v6"/><path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z"/><path d="M21 12h1M18.5 4.5 18 5M2 12h1M12 2v1M4.93 4.93l.71.71M12 12v6"/></svg></button>
  </div>
+ <button id="uydu-dugme" title="Uydu görünümü" aria-label="Uydu görünümü"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
  <button id="beni-ortala" title="Beni ortala" aria-label="Beni ortala"><svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
  <div id="sayfa" class="sayfa gizli"></div>
  <section id="sohbet" class="gizli">
