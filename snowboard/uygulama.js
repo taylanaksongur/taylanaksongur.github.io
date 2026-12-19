@@ -293,6 +293,9 @@ async function bildirimSessizYenile() {
 
 // ---------------- 3. harita ----------------
 let harita = null, haritaHazir = false, yenileZaman = null, izlenen = null, tumIzler = false;
+// İz süresi: 'oto' (Güvenli 60 dk, Kayıt 15 dk) ya da herkes için 15/30/60 dk. Seçim telefonda kalır.
+let izSecim = String(ls.al('kayak-iz-dk') || 'oto');
+const haritaYolu = () => '/harita?ms=' + sonMesajZamani() + (izSecim !== 'oto' ? '&iz=' + izSecim : '');
 const isaretler = new Map(), olayIsaretleri = new Map();
 let benimKonum = null, sonWebGonderim = 0, izleyici = null, bulusmaSec = false, gizlenenOlaylar = new Set(ls.al('kayak-gizlenen-olay') || []);
 
@@ -525,7 +528,8 @@ async function haritaKur() {
     { id: 'kuyruk', type: 'symbol', source: 'kuyruk', minzoom: 12, layout: { 'text-field': ['get', 'metin'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-allow-overlap': true }, paint: { 'text-color': ['get', 'renk'], 'text-halo-color': '#0f1430', 'text-halo-width': 2 } },
     { id: 'canliiz', type: 'line', source: 'canliiz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 6], 'line-opacity': 0.95 } },
     { id: 'gun', type: 'line', source: 'gun', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 5], 'line-opacity': ['get', 'opak'] } },
-    { id: 'iz', type: 'line', source: 'iz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
+    { id: 'iz', type: 'line', source: 'iz', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['!', ['get', 'kesik']]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
+    { id: 'iz-kesik', type: 'line', source: 'iz', filter: ['all', ['==', ['geometry-type'], 'LineString'], ['get', 'kesik']], layout: { 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 3, 'line-opacity': 0.8, 'line-dasharray': [2, 2] } },
     { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
   );
   const ilk = merkezBul(grupMerkezi() || [...indirilen][0]);
@@ -560,7 +564,7 @@ async function haritaAc() {
 async function yenile() {
   if (document.hidden || !kimlik || $('#harita-ekran').classList.contains('gizli')) return;
   try {
-    const v = await api('/harita?ms=' + sonMesajZamani());
+    const v = await api(haritaYolu());
     silinenleriUygula(v.silinen); mesajlariBirlestir(v.mesajlar || []); veri = v; ciz(); ilkGorunum();
   }
   catch (e) {
@@ -611,7 +615,7 @@ function liftKuyrugu() {
       const hatta = (p) => c.slice(1).some((q, i) => noktaCizgiUzak(p, c[i], q) < 35);
       const bekleme = []; let bekleyen = 0;
       for (const k of veri.kisiler) {
-        const iz = (k.iz || []).map((p) => ({ lat: p[0], lon: p[1], t: p[2] }));
+        const iz = (k.iz || []).filter((p) => simdi - p[2] < 900000).map((p) => ({ lat: p[0], lon: p[1], t: p[2] }));
         let giris = null;
         for (const p of iz) {
           const yakin = mesafe(p, alt) < 70;
@@ -657,7 +661,14 @@ function ciz() {
   for (const k of veri.kisiler) {
     if (!(tumIzler || izlenen === k.id) || !k.iz || k.iz.length < 1) continue;
     const c = k.iz.map((p) => [p[1], p[0]]);
-    if (c.length > 1) ozellik.push({ type: 'Feature', properties: { renk: k.renk }, geometry: { type: 'LineString', coordinates: c } });
+    // Bir aralık, bittiği nokta Güvenli (seyrek) modda geldiyse kesikli çizilir.
+    let parca = null;
+    for (let i = 1; i < k.iz.length; i++) {
+      const kesik = k.iz[i][3] === 1;
+      if (!parca || parca.kesik !== kesik) { if (parca) ozellik.push(parca.f); parca = { kesik, f: { type: 'Feature', properties: { renk: k.renk, kesik }, geometry: { type: 'LineString', coordinates: [c[i - 1]] } } }; }
+      parca.f.geometry.coordinates.push(c[i]);
+    }
+    if (parca) ozellik.push(parca.f);
     for (const p of c) ozellik.push({ type: 'Feature', properties: { renk: k.renk }, geometry: { type: 'Point', coordinates: p } });
   }
   if (haritaHazir) harita.getSource('iz').setData({ type: 'FeatureCollection', features: ozellik });
@@ -727,10 +738,17 @@ function kisiSayfa(id) {
     if (k.takip && TAKIP[k.takip]) bilgi.push(TAKIP[k.takip].ad);
   }
   sayfaAc(`<div class="satir"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.id === veri.ben ? k.ad + ' (sen)' : k.ad)}</b><small>${esc(bilgi.join(' · ') || 'konum yok')}</small></div></div>
-    <button class="dugme ana" data-iz>${izlenen === k.id ? 'Geçmişi gizle' : 'Son 15 dk geçmişi göster'}</button>
+    <button class="dugme ana" data-iz>${izlenen === k.id ? 'Geçmişi gizle' : 'Son ' + (k.izDk || 15) + ' dk geçmişi göster'}</button>
+    <div class="iz-sure"><span>İz süresi</span>${[['oto', 'Oto'], ['15', '15'], ['30', '30'], ['60', '60 dk']].map(([d, a]) => `<button data-izdk="${d}" class="${izSecim === d ? 'secili' : ''}">${a}</button>`).join('')}</div>
+    <small class="iz-not">Oto: Güvenli'de 60 dk, Kayıt'ta 15 dk. Kesikli çizgi Güvenli moddaki seyrek noktalar.</small>
     ${s ? '<button class="dugme" data-git>Haritada göster</button>' : ''}
     <button class="dugme" data-gun>📊 Gün özeti</button>`);
   $('#sayfa [data-gun]').onclick = () => gunSayfa(k.id);
+  document.querySelectorAll('#sayfa [data-izdk]').forEach((b) => b.onclick = async () => {
+    izSecim = b.dataset.izdk; ls.koy('kayak-iz-dk', izSecim);
+    if (izlenen !== k.id && !tumIzler) izlenen = k.id;
+    await yenile(); kisiSayfa(id);
+  });
   $('#sayfa [data-iz]').onclick = () => {
     izlenen = izlenen === k.id ? null : k.id; ciz(); kisiSayfa(id);
     if (izlenen && k.iz && k.iz.length > 1) {
@@ -920,7 +938,7 @@ function sohbetAc() {
   clearInterval(sohbetZaman);
   sohbetZaman = setInterval(async () => {
     if (document.hidden || $('#sohbet').classList.contains('gizli')) return;
-    try { const v = await api('/harita?ms=' + sonMesajZamani()); veri = v; silinenleriUygula(v.silinen); mesajlariBirlestir(v.mesajlar || []); } catch { }
+    try { const v = await api(haritaYolu()); veri = v; silinenleriUygula(v.silinen); mesajlariBirlestir(v.mesajlar || []); } catch { }
   }, 5000);
 }
 function sohbetKapat() {
