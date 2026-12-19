@@ -1158,7 +1158,7 @@ $('#menu-ac').onclick = () => {
   on('arkaplan', arkaplanSayfa);
   on('bildirim', () => bildirimAc(false));
   on('cihaz-ekle', () => { kapat(); cihazEkle(); });
-  on('bildirim-test', async () => { try { const c = await api('/bildirim-test', { method: 'POST' }); bildir(c && c.kuyruk ? 'Gönderildi; uygulama yarım dakika içinde gösterecek.' : 'Gönderildi, birkaç saniye içinde gelmeli.', 4000); } catch (e) { bildir(e.message, 5000); } });
+  on('bildirim-test', async () => { try { const c = await api('/bildirim-test', { method: 'POST' }); bildir(c && c.kuyruk ? 'Gönderildi; uygulama yarım dakika içinde gösterecek.' + (c.tani ? ' (Anlık bildirim: ' + c.tani + ')' : '') : 'Gönderildi, birkaç saniye içinde gelmeli.', c && c.tani ? 9000 : 4000); } catch (e) { bildir(e.message, 5000); } });
   on('yonetim', () => { kapat(); location.hash = '#yonetim'; });
   on('cik', grubuBirakSor);
 };
