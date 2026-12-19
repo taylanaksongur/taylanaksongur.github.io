@@ -756,10 +756,30 @@ function silinenleriUygula(ids) {
   mesajlar = mesajlar.filter((x) => !s.has(x.id));
   if (mesajlar.length !== once_) { ls.koy('kayak-mesajlar-' + (kimlik && kimlik.id), mesajlar); if (!$('#sohbet').classList.contains('gizli')) mesajlariCiz(); rozetGuncelle(); }
 }
+// Uygulama açıkken başkasından mesaj gelince kısa "tink" + hafif titreşim (bas-konuş sessizdeyse çalmaz).
+let tinkBaglam = null, sonTink = 0;
+function mesajTink() {
+  if (document.hidden || telsizSessiz() || Date.now() - sonTink < 1500) return;
+  sonTink = Date.now();
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ac = tinkBaglam || (tinkBaglam = new C()); if (ac.state === 'suspended') ac.resume();
+    const t = ac.currentTime;
+    [[1318.5, 0], [1760, 0.09]].forEach(([f, d]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.25);
+      o.connect(g); g.connect(ac.destination); o.start(t + d); o.stop(t + d + 0.27);
+    });
+  } catch { }
+  if (navigator.vibrate) navigator.vibrate(40);
+}
 function mesajlariBirlestir(yeni) {
   if (!yeni.length) { rozetGuncelle(); return; }
   const var_ = new Set(mesajlar.map((x) => x.id));
-  for (const x of yeni) if (!var_.has(x.id)) mesajlar.push(x);
+  let tazeGelen = false;
+  for (const x of yeni) if (!var_.has(x.id)) { mesajlar.push(x); if (x.kimden !== (kimlik && kimlik.id) && Date.now() - x.zaman < 120000) tazeGelen = true; }
+  if (tazeGelen && var_.size) mesajTink();
   mesajlar.sort((a, b) => a.zaman - b.zaman); mesajlar = mesajlar.slice(-200);
   ls.koy('kayak-mesajlar-' + (kimlik && kimlik.id), mesajlar);
   if (!$('#sohbet').classList.contains('gizli')) { mesajlariCiz(); okundu(); }
@@ -958,6 +978,7 @@ function telsizCal() {
 // iOS: ilk dokunuşta ses çalarını aç (sonraki gelen sesler kendiliğinden çalabilsin).
 document.addEventListener('pointerdown', () => {
   if (telsiz.kilitAcik) return; telsiz.kilitAcik = true;
+  try { const C = window.AudioContext || window.webkitAudioContext; if (C && !tinkBaglam) { tinkBaglam = new C(); tinkBaglam.resume(); } } catch { }
   const a = telsiz.ses || (telsiz.ses = new Audio());
   a.src = 'data:audio/mp4;base64,AAAAHGZ0eXBNNEEgAAACAE00QSBpc29taXNvMgAAAAhmcmVlAAAAAG1kYXQ='; a.play().catch(() => { });
 }, { capture: true });
