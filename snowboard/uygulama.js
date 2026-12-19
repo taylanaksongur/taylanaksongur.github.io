@@ -941,6 +941,27 @@ async function sesCal(b) {
 // Basılı tutup konuşunca ses açık olanlarda hemen çalar ve sohbete de sesli mesaj olarak düşer.
 const telsiz = { ws: null, kuyruk: [], caliyor: false, baslik: null, deneme: 0, ping: null, ses: null, kilitAcik: false };
 const telsizSessiz = () => !!ls.al('kayak-telsiz-sessiz');
+// Bas-konuş kişileri: boşsa herkes. Ses yalnız seçtiklerine gider; seni seçmeyen (ya da herkese açık olmayan) kişiyi duymazsın.
+const telsizListe = () => (kimlik && ls.al('kayak-telsiz-liste-' + kimlik.id)) || [];
+function telsizListeKoy(l) {
+  ls.koy('kayak-telsiz-liste-' + kimlik.id, l);
+  try { telsiz.ws && telsiz.ws.readyState === 1 && telsiz.ws.send(JSON.stringify({ tur: 'liste', kimler: l })); } catch { }
+}
+function telsizKisiSayfa() {
+  const sec = new Set(telsizListe());
+  const kisiler = ((veri && veri.kisiler) || []).filter((k) => k.id !== kimlik.id).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
+  const ciz2 = () => {
+    sayfaAc(`<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Bas-konuş kişileri</b><button class="dugme ana" data-tamam>Tamam</button></div>
+      <p class="alt" style="margin:6px 0 10px">Konuşacağın kişileri seç. Sesin yalnız onlara gider, sen de yalnız onları duyarsın. Onların da seni seçmesi (ya da “Herkes” açık olması) gerekir.</p>
+      <div class="satir" data-herkes style="cursor:pointer"><div class="ic"><b>Herkes</b><small>Gruptaki herkesle konuş</small></div><span class="anahtar${sec.size ? '' : ' acik'}"></span></div>
+      ${kisiler.map((k) => `<div class="satir" data-kisi="${k.id}" style="cursor:pointer"><div class="renk" style="background:${k.renk}"></div><div class="ic"><b>${esc(k.ad)}</b></div><span class="anahtar${sec.has(k.id) ? ' acik' : ''}"></span></div>`).join('')}`);
+    const s = $('#sayfa');
+    s.querySelector('[data-tamam]').onclick = () => { telsizListeKoy([...sec]); bildir(sec.size ? 'Bas-konuş: ' + sec.size + ' kişi' : 'Bas-konuş: herkes', 2500); s.classList.add('gizli'); };
+    s.querySelector('[data-herkes]').onclick = () => { sec.clear(); ciz2(); };
+    s.querySelectorAll('[data-kisi]').forEach((e) => e.onclick = () => { sec.has(e.dataset.kisi) ? sec.delete(e.dataset.kisi) : sec.add(e.dataset.kisi); ciz2(); });
+  };
+  ciz2();
+}
 function konusanGoster(html, renk) {
   const k = $('#konusan');
   if (!html) { k.classList.add('gizli'); $('#bas-konus').classList.remove('dinle'); return; }
@@ -950,7 +971,7 @@ function konusanGoster(html, renk) {
 const dalga = '<span class="dalga"><b></b><b></b><b></b><b></b></span>';
 function telsizBaglan() {
   if (!kimlik || document.hidden || $('#harita-ekran').classList.contains('gizli') || (telsiz.ws && telsiz.ws.readyState <= 1)) return;
-  const ws = new WebSocket(TABAN().replace(/^http/, 'ws') + '/telsiz?k=' + encodeURIComponent(kimlik.id + ':' + kimlik.anahtar));
+  const ws = new WebSocket(TABAN().replace(/^http/, 'ws') + '/telsiz?k=' + encodeURIComponent(kimlik.id + ':' + kimlik.anahtar) + '&liste=' + encodeURIComponent(telsizListe().join(',')));
   ws.binaryType = 'arraybuffer'; telsiz.ws = ws;
   ws.onopen = () => { telsiz.deneme = 0; clearInterval(telsiz.ping); telsiz.ping = setInterval(() => { try { ws.send('{"tur":"ping"}'); } catch { } }, 25000); };
   ws.onclose = () => { clearInterval(telsiz.ping); if (telsiz.ws === ws) telsiz.ws = null; if (!document.hidden) setTimeout(telsizBaglan, Math.min(20000, 1000 * 2 ** telsiz.deneme++)); };
@@ -1127,6 +1148,7 @@ $('#menu-ac').onclick = () => {
       ${karo('bulusma', 'pin', 'Buluşalım', '#36d39a')}
       ${karo('merkezler', 'dag', 'Kayak merkezleri', '#a78bfa', indirilen.size ? indirilen.size + ' ✓' : '')}
       ${karo('uydu-indir', 'katman', 'Uydu indir', '#4fc3ff', uyduIndirildi() ? '✓' : '')}
+      ${karo('telsiz-kisi', 'davet', 'Bas-konuş kişileri', '#4fc3ff', telsizListe().length ? telsizListe().length + ' kişi' : 'Herkes')}
       ${karo('telsiz-ses', sessiz ? 'sessiz' : 'hoparlor', sessiz ? 'Telsiz sessiz' : 'Telsiz sesi açık', sessiz ? '#9aa3d6' : '#4a63ff')}
       ${karo('takip', benTakip, TAKIP[benTakip].ad, TAKIP[benTakip].renk)}
     </div>
@@ -1152,6 +1174,7 @@ $('#menu-ac').onclick = () => {
   on('bulusma', () => { kapat(); bulusmaBaslat(); });
   on('merkezler', merkezSayfa);
   on('uydu-indir', () => { kapat(); uyduIndirSor(); });
+  on('telsiz-kisi', () => telsizKisiSayfa());
   on('telsiz-ses', () => { ls.koy('kayak-telsiz-sessiz', !telsizSessiz()); bildir(telsizSessiz() ? 'Gelen telsiz sesleri çalmayacak' : 'Gelen telsiz sesleri çalacak'); $('#menu-ac').click(); });
   on('takip', () => $('#takip-dugme').click());
   on('dusme', () => { uygulamaDurum.dusme = !uygulamaDurum.dusme; yerel({ tur: 'dusme', acik: uygulamaDurum.dusme }); $('#menu-ac').click(); });
