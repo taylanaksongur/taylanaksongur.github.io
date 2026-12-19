@@ -91,6 +91,10 @@ label.etiket{display:block;font-size:13px;color:var(--soluk);margin:10px 0 4px}
 #uydu-dugme{color:var(--yazi);position:absolute;right:10px;bottom:calc(var(--alt) + 184px);z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);display:grid;place-items:center;cursor:pointer;padding:0}
 #uydu-dugme svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #uydu-dugme.acik{background:var(--vurgu);border-color:var(--vurgu)}
+#ucb,#pusula{color:var(--yazi);position:absolute;right:10px;z-index:5;width:52px;height:52px;border-radius:50%;border:1px solid var(--cizgi);background:rgba(24,31,69,.94);display:grid;place-items:center;cursor:pointer;padding:0;font:700 15px Sora,sans-serif}
+#ucb{bottom:calc(var(--alt) + 248px)}#pusula{bottom:calc(var(--alt) + 312px)}
+#ucb.acik{background:var(--vurgu);border-color:var(--vurgu)}
+#ucb.gizli,#pusula.gizli{display:none}
 body.misafir .alt-cubuk,body.misafir #menu-ac{display:none}
 #misafir-katil{display:none}
 body.misafir #misafir-katil{display:flex;position:absolute;left:16px;right:16px;bottom:calc(var(--alt) + 22px);z-index:6;align-items:center;justify-content:center;min-height:56px;border:0;border-radius:18px;background:var(--vurgu);color:#fff;font-weight:700;font-size:18px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
@@ -209,9 +213,9 @@ body.misafir #misafir-katil{display:flex;position:absolute;left:16px;right:16px;
 .dugme svg,.grup-kart .dugmeler svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .grup-satir .grup-ikon svg,.grup-ikon svg{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* ---- cam görünüm (koyu cam): harita üstündeki düğmeler arkayı bulanık gösterir, kenarda ince ışık ---- */
-.hap,#uydu-dugme,#beni-ortala,.alt-cubuk{background:linear-gradient(160deg,rgba(40,50,110,.42),rgba(15,20,48,.38));-webkit-backdrop-filter:blur(14px) saturate(185%);backdrop-filter:blur(14px) saturate(185%);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 28px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.hap,#uydu-dugme,#ucb,#pusula,#beni-ortala,.alt-cubuk{background:linear-gradient(160deg,rgba(40,50,110,.42),rgba(15,20,48,.38));-webkit-backdrop-filter:blur(14px) saturate(185%);backdrop-filter:blur(14px) saturate(185%);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 10px 28px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.4)}
 .hap{position:relative}
-.hap::before,#uydu-dugme::before,#beni-ortala::before,.alt-cubuk::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 70% at 25% -10%,rgba(255,255,255,.38),transparent 55%),radial-gradient(90% 50% at 85% 115%,rgba(255,255,255,.14),transparent 60%)}
+.hap::before,#uydu-dugme::before,#ucb::before,#pusula::before,#beni-ortala::before,.alt-cubuk::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 70% at 25% -10%,rgba(255,255,255,.38),transparent 55%),radial-gradient(90% 50% at 85% 115%,rgba(255,255,255,.14),transparent 60%)}
 .hap::after,#uydu-dugme::after,#beni-ortala::after,.alt-cubuk::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;padding:1.5px;background:linear-gradient(150deg,rgba(255,255,255,.8),rgba(255,255,255,.05) 35%,rgba(255,255,255,0) 60%,rgba(255,255,255,.4));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .hap>*,.alt-cubuk>button,#uydu-dugme>*,#beni-ortala>*{position:relative;z-index:1}
 .isaret .ad{background:linear-gradient(160deg,rgba(40,50,110,.5),rgba(15,20,48,.45));-webkit-backdrop-filter:blur(10px) saturate(170%);backdrop-filter:blur(10px) saturate(170%);border:1px solid rgba(255,255,255,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.35);text-shadow:0 1px 2px rgba(0,0,0,.4)}
@@ -358,6 +362,8 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local],
  </div>
  <button id="misafir-katil">Gruba katıl</button>
  <button id="uydu-dugme" title="Uydu görünümü" aria-label="Uydu görünümü"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+ <button id="ucb" class="gizli" title="3B dağ görünümü" aria-label="3B dağ görünümü">3B</button>
+ <button id="pusula" class="gizli" title="Kuzeye çevir" aria-label="Kuzeye çevir"><svg viewBox="0 0 24 24" style="width:24px;height:24px"><path d="M12 3l4 9h-8z" fill="#ff6b81"/><path d="M12 21l-4-9h8z" fill="#c5cdf5"/></svg></button>
  <button id="beni-ortala" title="Beni ortala" aria-label="Beni ortala"><svg viewBox="0 0 24 24" style="width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
  <div id="sayfa" class="sayfa gizli"></div>
  <section id="sohbet" class="gizli">
@@ -437,6 +443,6 @@ input[type=text],input[type=time],input[type=number],input[type=datetime-local],
 <div id="secim" class="secim gizli"></div>
 <script src="kutuphane/pmtiles.js"></script>
 <script src="kutuphane/basemaps.js"></script>
-<script type="module" src="uygulama.js?v=24"></script>
+<script type="module" src="uygulama.js?v=25"></script>
 </body>
 </html>

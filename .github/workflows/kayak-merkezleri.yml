@@ -7,7 +7,7 @@ on:
     - cron: '17 3 1 * *'   # ayda bir yenile
   push:
     branches: [main]
-    paths: ['.github/workflows/kayak-merkezleri.yml', '.github/scripts/kayak_merkezleri.py']
+    paths: ['.github/workflows/kayak-merkezleri.yml', '.github/scripts/kayak_merkezleri.py', '.github/scripts/kayak_dem.py']
 permissions:
   contents: write
 concurrency: kayak-merkezleri
@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HEDEF: snowboard/harita/merkezler
+      DEM_MERKEZLER: sarikamis   # deneme: yalnız Sarıkamış 3B; boş bırakılınca bütün merkezler
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -41,11 +42,16 @@ jobs:
           while read ID BBOX; do
             pmtiles extract "https://build.protomaps.com/$D.pmtiles" $HEDEF/$ID.pmtiles --bbox=$BBOX --maxzoom=15 >/dev/null 2>&1 || pmtiles extract "https://build.protomaps.com/$D.pmtiles" $HEDEF/$ID.pmtiles --bbox=$BBOX --maxzoom=15
           done < kesitler.txt
+          # 3B kabartma (yükseklik) kesitleri: DEM_MERKEZLER boşsa hepsi
+          pip install -q pmtiles opencv-python-headless pillow numpy
+          python3 .github/scripts/kayak_dem.py merkezler-taslak.json $HEDEF $DEM_MERKEZLER
           python3 - <<'PY'
           import json, os
           H = os.environ['HEDEF']
           m = json.load(open('merkezler-taslak.json'))
-          for x in m: x['boyut'] = os.path.getsize(f"{H}/{x['id']}.pmtiles") + os.path.getsize(f"{H}/{x['id']}.geojson")
+          for x in m:
+            x['boyut'] = os.path.getsize(f"{H}/{x['id']}.pmtiles") + os.path.getsize(f"{H}/{x['id']}.geojson")
+            if os.path.exists(f"{H}/{x['id']}-dem.pmtiles"): x['dem'] = os.path.getsize(f"{H}/{x['id']}-dem.pmtiles")
           json.dump(m, open('snowboard/harita/merkezler.json', 'w'), ensure_ascii=False, separators=(',', ':'))
           print(sum(x['boyut'] for x in m) // 1024, 'KB toplam')
           PY

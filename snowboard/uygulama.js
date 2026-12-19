@@ -319,13 +319,21 @@ async function merkezIndir(id, ilerleme) {
   ilerleme && ilerleme('pistler…'); const pist = await al(id + '.geojson');
   ilerleme && ilerleme('harita…'); const pm = await al(id + '.pmtiles');
   await depo.koy('pm:' + id, pm); await depo.koy('pist:' + id, await pist.text());
+  if (m.dem) { ilerleme && ilerleme('3B…'); await demIndir(id).catch(() => { }); }
   indirilen.add(id); ls.koy('kayak-indirilen', [...indirilen]);
   if (harita) await merkezHaritaya(id);
 }
+async function demIndir(id) {
+  const c = await fetch(MERKEZ_URL + 'merkezler/' + id + '-dem.pmtiles', { cache: 'no-cache' });
+  if (!c.ok) throw new Error('3B verisi yok');
+  await depo.koy('dem:' + id, await c.blob());
+}
 async function merkezSil(id) {
+  if (ucBoyut && ucBoyut.id === id) ucBoyutKapat();
+  await depo.sil('dem:' + id); demVar.delete(id);
   await depo.sil('pm:' + id); await depo.sil('pist:' + id);
   indirilen.delete(id); ls.koy('kayak-indirilen', [...indirilen]);
-  if (harita && haritadaki.has(id)) { harita.getStyle().layers.filter((l) => l.id.startsWith('m-' + id + '-')).forEach((l) => harita.removeLayer(l.id)); harita.removeSource('m-' + id); haritadaki.delete(id); pistleriBirlestir(); }
+  if (harita && haritadaki.has(id)) { harita.getStyle().layers.filter((l) => l.id.startsWith('m-' + id + '-')).forEach((l) => harita.removeLayer(l.id)); harita.removeSource('m-' + id); ['dem-' + id, 'demt-' + id].forEach((k) => harita.getSource(k) && harita.removeSource(k)); haritadaki.delete(id); pistleriBirlestir(); }
 }
 const pistVerisi = new Map();
 function pistleriBirlestir() {
@@ -339,16 +347,90 @@ async function merkezHaritaya(id) {
   if (!pm) { indirilen.delete(id); ls.koy('kayak-indirilen', [...indirilen]); return; }
   pmProtokol.add(new pmtiles.PMTiles(new pmtiles.FileSource(new File([pm], id + '.pmtiles'))));
   harita.addSource('m-' + id, { type: 'vector', url: 'pmtiles://' + id + '.pmtiles', attribution: '© OpenStreetMap · Protomaps' });
-  for (const l of basemaps.layers('m-' + id, basemaps.namedFlavor('dark'), { lang: 'tr' })) if (l.type !== 'background') harita.addLayer({ ...l, id: 'm-' + id + '-' + l.id, layout: { ...(l.layout || {}), visibility: uyduAcik ? 'none' : 'visible' } }, 'pist-alan');
+  const katmanlar = basemaps.layers('m-' + id, basemaps.namedFlavor('dark'), { lang: 'tr' }).filter((l) => l.type !== 'background');
+  for (const l of katmanlar) harita.addLayer({ ...l, id: 'm-' + id + '-' + l.id, layout: { ...(l.layout || {}), visibility: uyduAcik ? 'none' : 'visible' } }, 'pist-alan');
   haritadaki.add(id);
+  // 3B kabartma: yükseklik verisi varsa gölgeli kabartma (2B'de de) ve 3B arazi kaynağı.
+  let dem = await depo.al('dem:' + id);
+  if (!dem && merkezBul(id) && merkezBul(id).dem && navigator.onLine) { try { await demIndir(id); dem = await depo.al('dem:' + id); } catch { } }
+  if (dem) {
+    pmProtokol.add(new pmtiles.PMTiles(new pmtiles.FileSource(new File([dem], id + '-dem.pmtiles'))));
+    const k = { type: 'raster-dem', url: 'pmtiles://' + id + '-dem.pmtiles', encoding: 'terrarium', tileSize: 256, attribution: 'Yükseklik: Terrain Tiles (AWS, Mapzen)' };
+    harita.addSource('dem-' + id, k); harita.addSource('demt-' + id, k);
+    const once = katmanlar.find((l) => l.type === 'symbol' || /road|transit|building/.test(l.id));
+    harita.addLayer({ id: 'm-' + id + '-kabartma', type: 'hillshade', source: 'dem-' + id, layout: { visibility: uyduAcik ? 'none' : 'visible' }, paint: { 'hillshade-exaggeration': 0.75, 'hillshade-shadow-color': '#070b24', 'hillshade-highlight-color': '#dfe8ff', 'hillshade-accent-color': '#2a3570', 'hillshade-illumination-direction': 315 } }, once ? 'm-' + id + '-' + once.id : 'pist-alan');
+    demVar.add(id);
+    $('#ucb').classList.remove('gizli');
+  }
   try { pistVerisi.set(id, JSON.parse(pist)); } catch { }
   pistleriBirlestir();
 }
 const TURKIYE = [[25.6, 35.8], [44.9, 42.2]];
+// ---- 3B dağ görünümü (MapLibre arazi; uydu açıkken uydu görüntüsü dağın üstüne serilir) ----
+const demVar = new Set();
+let ucBoyut = null;
+function ucBoyutKaynak() {
+  const c = harita.getCenter(), ic = [...demVar].find((id) => { const m = merkezBul(id); return m && c.lng >= m.bbox[0] && c.lng <= m.bbox[2] && c.lat >= m.bbox[1] && c.lat <= m.bbox[3]; });
+  return ic || (demVar.has(grupMerkezi()) ? grupMerkezi() : [...demVar][0]);
+}
+// 3B'de karlı dağ renkleri: zemin kar beyazı, orman soluk yeşil-gri, yazılar koyu. 2B'ye dönünce eski renkler.
+const karEski = new Map();
+function karliGorunum(ac) {
+  const st = harita.getStyle(); if (!st) return;
+  const koy = (id, ozellik, deger) => { const k = id + '|' + ozellik; try { if (ac) { if (!karEski.has(k)) karEski.set(k, harita.getPaintProperty(id, ozellik)); harita.setPaintProperty(id, ozellik, deger); } else if (karEski.has(k)) { harita.setPaintProperty(id, ozellik, karEski.get(k)); karEski.delete(k); } } catch { } };
+  for (const l of st.layers) {
+    if (l.id === 'zemin') koy(l.id, 'background-color', '#dfe6f2');
+    else if (l.id === 'genel') koy(l.id, 'raster-opacity', 0.25);
+    if (!l.id.startsWith('m-')) continue;
+    if (l.type === 'fill') koy(l.id, 'fill-color', /water/.test(l.id) ? '#8fb4e3' : /wood|forest|landcover|park|grass|scrub/.test(l.id) ? '#b9c8c4' : '#eef2f9');
+    else if (l.type === 'line' && /road|path|rail/.test(l.id)) koy(l.id, 'line-color', '#a3adc9');
+    else if (l.type === 'line' && /water/.test(l.id)) koy(l.id, 'line-color', '#8fb4e3');
+    else if (l.type === 'symbol') { koy(l.id, 'text-color', '#243063'); koy(l.id, 'text-halo-color', '#ffffff'); }
+    else if (l.type === 'hillshade') { koy(l.id, 'hillshade-shadow-color', '#3d4c86'); koy(l.id, 'hillshade-highlight-color', '#ffffff'); koy(l.id, 'hillshade-accent-color', '#7d8cc0'); koy(l.id, 'hillshade-exaggeration', 0.6); }
+  }
+  koy('pist', 'line-width', ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 6]);
+  koy('pist-ad', 'text-color', '#10183f'); koy('pist-ad', 'text-halo-color', '#ffffff');
+}
+function ucBoyutAc() {
+  const id = ucBoyutKaynak(); if (!id) { bildir('3B için bir kayak merkezi indir', 3000); return; }
+  const m = merkezBul(id), c = harita.getCenter();
+  const icinde = m && c.lng >= m.bbox[0] && c.lng <= m.bbox[2] && c.lat >= m.bbox[1] && c.lat <= m.bbox[3];
+  ucBoyut = { id };
+  harita.setTerrain({ source: 'demt-' + id, exaggeration: 1.35 });
+  try { harita.setSky({ 'sky-color': '#2a3a8a', 'horizon-color': '#8ea2e8', 'fog-color': '#1a2256', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.25, 'atmosphere-blend': 0.6 }); } catch { }
+  harita.touchZoomRotate.enableRotation(); harita.dragRotate.enable();
+  karliGorunum(true);
+  // Bakış yönü: liftlerin alttan üste ortalama yönü (OSM'de lift alttan üste çizilir) → kamera yokuş yukarı bakar.
+  const ozel = (pistVerisi.get(id) || { features: [] }).features;
+  let ux = 0, uy = 0;
+  ozel.forEach((f) => { if (f.properties.aerialway && f.geometry.type === 'LineString') { const k = f.geometry.coordinates, a = k[0], z = k[k.length - 1]; ux += (z[0] - a[0]) * Math.cos(a[1] * Math.PI / 180); uy += z[1] - a[1]; } });
+  const bearing = harita.getBearing() || (ux || uy ? Math.atan2(ux, uy) * 180 / Math.PI : -25);
+  if (icinde && harita.getZoom() >= 12.5) harita.easeTo({ center: c, pitch: 64, bearing, duration: 1400 });
+  else {
+    // Merkez: pist/lift orta noktalarının ortancası (uzaktaki tek bir lift kamerayı kaydırmasın)
+    const xs = [], ys = []; ozel.forEach((f) => { const k = f.geometry.type === 'Polygon' ? f.geometry.coordinates[0] : f.geometry.coordinates; const p = k[Math.floor(k.length / 2)]; xs.push(p[0]); ys.push(p[1]); });
+    const ort = (a) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    harita.easeTo({ center: xs.length ? [ort(xs), ort(ys)] : [(m.bbox[0] + m.bbox[2]) / 2, (m.bbox[1] + m.bbox[3]) / 2], zoom: 13.4, pitch: 62, bearing, duration: 1500 });
+  }
+  $('#ucb').classList.add('acik'); $('#ucb').textContent = '2B'; $('#pusula').classList.remove('gizli');
+}
+function ucBoyutKapat() {
+  ucBoyut = null;
+  harita.setTerrain(null); karliGorunum(false);
+  harita.easeTo({ pitch: 0, bearing: 0, duration: 800 });
+  harita.touchZoomRotate.disableRotation();
+  $('#ucb').classList.remove('acik'); $('#ucb').textContent = '3B'; $('#pusula').classList.add('gizli');
+}
+$('#ucb').onclick = () => (ucBoyut ? ucBoyutKapat() : ucBoyutAc());
+$('#pusula').onclick = () => harita.easeTo({ bearing: 0, duration: 600 });
 function grupMerkezi() { return (veri && veri.grup && veri.grup.merkez) || (benBilgi && benBilgi.grup && benBilgi.grup.merkez) || null; }
+let gmYapildi = false;
 async function grupMerkeziHazirla() {
-  const id = grupMerkezi(); if (!id || !haritaHazir) return;
+  const id = grupMerkezi(); if (!id || !haritaHazir || gmYapildi) return;
+  gmYapildi = true;
   if (!merkezBul(id)) await merkezListesi();
+  const m = merkezBul(id);
+  if (m && harita.getZoom() < 9 && !ucBoyut) harita.fitBounds([[m.bbox[0], m.bbox[1]], [m.bbox[2], m.bbox[3]]], { padding: { top: 90, bottom: 110, left: 20, right: 20 }, duration: 1200 });
   if (!indirilen.has(id) && navigator.onLine && !ls.al('kayak-indirme-red-' + id)) {
     bildir('Grubun kayak merkezi haritası indiriliyor…', 3000);
     try { await merkezIndir(id); bildir('Harita indirildi ✓ İnternetsiz de açılır.'); } catch (e) { bildir(e.message, 4000); return; }
@@ -447,11 +529,13 @@ async function haritaKur() {
     { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
   );
   const ilk = merkezBul(grupMerkezi() || [...indirilen][0]);
-  harita = new maplibregl.Map({ container: 'harita', style: stil, ...(ilk ? { bounds: [[ilk.bbox[0], ilk.bbox[1]], [ilk.bbox[2], ilk.bbox[3]]] } : { center: [35.2, 39.1], zoom: 4.6 }), fitBoundsOptions: { padding: { top: 90, bottom: 110, left: 20, right: 20 } }, minZoom: 4, maxZoom: 18, attributionControl: { compact: true }, pitchWithRotate: false });
+  harita = new maplibregl.Map({ container: 'harita', style: stil, ...(ilk ? { bounds: [[ilk.bbox[0], ilk.bbox[1]], [ilk.bbox[2], ilk.bbox[3]]] } : { center: [35.2, 39.1], zoom: 4.6 }), fitBoundsOptions: { padding: { top: 90, bottom: 110, left: 20, right: 20 } }, minZoom: 4, maxZoom: 18, maxPitch: 75, attributionControl: { compact: true }, pitchWithRotate: false });
+  harita.on('rotate', () => { const p = $('#pusula svg'); if (p) p.style.transform = `rotate(${-harita.getBearing()}deg)`; });
   harita.touchZoomRotate.disableRotation();
   harita.on('load', async () => {
     haritaHazir = true; ciz();
     if (!merkezler.length) await merkezListesi(); else merkezListesi();
+    document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
     for (const id of indirilen) await merkezHaritaya(id).catch(() => { });
     grupMerkeziHazirla();
   });
@@ -546,6 +630,7 @@ function liftKuyrugu() {
 
 function ciz() {
   if (!harita || !veri) return;
+  if (!gmYapildi && haritaHazir && grupMerkezi()) grupMerkeziHazirla();
   if (haritaHazir) try { harita.getSource('kuyruk').setData({ type: 'FeatureCollection', features: liftKuyrugu() }); } catch { }
   const simdi = Date.now();
   const gorunen = veri.kisiler.filter((k) => k.son);
