@@ -628,7 +628,7 @@ function olaySayfa(id) {
   if (k) k.onclick = async () => { try { await api('/olay-kapat', { method: 'POST', govde: { id } }); } catch { } $('#sayfa').classList.add('gizli'); yenile(); };
 }
 
-function sayfaAc(html) { const s = $('#sayfa'); s.innerHTML = '<div class="tutamac"></div>' + html; s.classList.remove('gizli'); }
+function sayfaAc(html) { const s = $('#sayfa'); s.classList.remove('kucuk'); s.innerHTML = '<div class="tutamac"></div>' + html; s.classList.remove('gizli'); }
 
 function kisiSayfa(id) {
   const k = veri.kisiler.find((x) => x.id === id); if (!k) return;
@@ -1568,19 +1568,39 @@ async function kayislarSayfa() {
     kayislarSayfa();
   });
 }
+// Kayış paneli: önce küçük (harita görünsün), yukarı kaydırınca/dokununca ayrıntılar açılır.
+function haritaAltBosluk() { const s = $('#sayfa'); return { top: 90, left: 40, right: 40, bottom: (s.classList.contains('gizli') ? 0 : s.offsetHeight) + 24 }; }
 async function kayisSayfa(id) {
   sayfaAc('<b>Kayış</b><p class="alt">Yükleniyor…</p>');
   try { gunVeri = await api('/kayis?id=' + encodeURIComponent(id)); } catch (e) { sayfaAc('<b>Kayış</b><p class="alt">' + esc(e.message) + '</p>'); return; }
   const o = gunVeri.ozet, n = gunVeri.noktalar;
   const kutu = (deger, ad) => `<div class="kart" style="padding:10px 12px;margin:0"><div style="font:600 20px 'IBM Plex Mono',monospace">${deger}</div><small class="alt">${ad}</small></div>`;
-  gunCiz(null);
-  if (n.length > 1) harita.fitBounds(gunSinir(0, n.length - 1), { padding: { top: 90, bottom: 380, left: 40, right: 40 }, maxZoom: 16 });
-  sayfaAc(`<div style="display:flex;align-items:center;gap:8px"><button class="dugme" data-geri>‹ Liste</button><b style="flex:1">${tarihYaz(gunVeri.bas)} · ${saatYaz(gunVeri.bas)}</b><button class="dugme" data-sil title="Sil">🗑</button><button class="dugme" data-kapat>Kapat</button></div>
-    <div class="izgara" style="margin-top:10px">${kutu(sureYaz(gunVeri.son - gunVeri.bas), 'süre')}${kutu(kmYaz(o.mesafe), 'kayılan mesafe')}${kutu(o.inis, 'iniş')}${kutu(o.lift, 'lift')}${kutu(o.maks + ' km/sa', 'en yüksek hız')}${kutu(o.ort + ' km/sa', 'ortalama hız')}${kutu(o.dikey != null ? o.dikey + ' m' : '–', 'toplam iniş yüksekliği')}${kutu(o.yuksek != null ? o.yuksek + ' m' : '–', 'en yüksek nokta')}</div>
-    ${n.length > 1 ? `<div style="display:flex;gap:10px;margin:12px 0 4px;font-size:12px;flex-wrap:wrap" class="alt">${HIZ_RENK.map((h, i) => `<span><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:${h[1]};vertical-align:middle"></span> ${i ? HIZ_RENK[i - 1][0] : 0}${h[0] === Infinity ? '+' : '–' + h[0]} km/sa</span>`).join('')}</div>` : '<p class="alt">Haritada çizmek için en az iki konum gerekiyor.</p>'}
-    ${o.kosular.length ? '<b style="display:block;margin-top:10px">İnişler</b>' + o.kosular.map((k, i) => `<div class="satir" data-kosu="${i}" style="cursor:pointer"><div class="renk" style="background:${hizRengi(k.maks)}">${i + 1}</div><div class="ic"><b>${saatYaz(k.bas)} · ${kmYaz(k.mesafe)}</b><small>en yüksek ${k.maks} km/sa${k.dikey != null ? ' · ' + k.dikey + ' m iniş' : ''} · ${sureYaz(k.son - k.bas)}</small></div></div>`).join('') : ''}`);
+  const ozetSatir = (k) => k
+    ? `<div><b>${k.maks}</b><small>maks km/sa</small></div><div><b>${kmYaz(k.mesafe)}</b><small>iniş ${o.kosular.indexOf(k) + 1}</small></div><div><b>${k.dikey != null ? k.dikey + ' m' : '–'}</b><small>dikey</small></div><div><b>${sureYaz(k.son - k.bas)}</b><small>süre</small></div>`
+    : `<div><b>${kmYaz(o.mesafe)}</b><small>mesafe</small></div><div><b>${o.inis}</b><small>iniş</small></div><div><b>${o.maks}</b><small>maks km/sa</small></div><div><b>${sureYaz(gunVeri.son - gunVeri.bas)}</b><small>süre</small></div>`;
+  sayfaAc(`<div class="tutamac-alan"><div style="display:flex;align-items:center;gap:8px"><button class="dugme" data-geri>‹ Liste</button><b style="flex:1">${tarihYaz(gunVeri.bas)} · ${saatYaz(gunVeri.bas)}</b><button class="dugme" data-sil title="Sil">🗑</button><button class="dugme" data-kapat>Kapat</button></div>
+    <div class="ozet-satir" data-ozet>${ozetSatir(null)}</div>
+    ${n.length > 1 ? `<div style="display:flex;gap:10px;margin:6px 0 0;font-size:11px;flex-wrap:wrap;justify-content:center" class="alt">${HIZ_RENK.map((h, i) => `<span><span style="display:inline-block;width:12px;height:4px;border-radius:2px;background:${h[1]};vertical-align:middle"></span> ${i ? HIZ_RENK[i - 1][0] : 0}${h[0] === Infinity ? '+' : '–' + h[0]}</span>`).join('')}</div>` : '<p class="alt">Haritada çizmek için en az iki konum gerekiyor.</p>'}
+    <button class="ac-kapa" data-ackapa>▴ Ayrıntılar ve inişler</button></div>
+    <div class="ayrinti">
+    <div class="izgara" style="margin-top:6px">${kutu(sureYaz(gunVeri.son - gunVeri.bas), 'süre')}${kutu(kmYaz(o.mesafe), 'kayılan mesafe')}${kutu(o.inis, 'iniş')}${kutu(o.lift, 'lift')}${kutu(o.maks + ' km/sa', 'en yüksek hız')}${kutu(o.ort + ' km/sa', 'ortalama hız')}${kutu(o.dikey != null ? o.dikey + ' m' : '–', 'toplam iniş yüksekliği')}${kutu(o.yuksek != null ? o.yuksek + ' m' : '–', 'en yüksek nokta')}</div>
+    ${o.kosular.length ? '<b style="display:block;margin-top:10px">İnişler</b>' + o.kosular.map((k, i) => `<div class="satir" data-kosu="${i}" style="cursor:pointer"><div class="renk" style="background:${hizRengi(k.maks)}">${i + 1}</div><div class="ic"><b>${saatYaz(k.bas)} · ${kmYaz(k.mesafe)}</b><small>en yüksek ${k.maks} km/sa${k.dikey != null ? ' · ' + k.dikey + ' m iniş' : ''} · ${sureYaz(k.son - k.bas)}</small></div></div>`).join('') : ''}
+    </div>`);
   const s = $('#sayfa');
-  const kapat = () => { gunVeri = null; gunCiz(); };
+  const sigdir = (i, j, z) => { if (j > i) harita.fitBounds(gunSinir(i, j), { padding: haritaAltBosluk(), maxZoom: z || 16 }); };
+  const kucult = (k) => { s.classList.add('kucuk'); s.scrollTop = 0; s.querySelector('[data-ackapa]').textContent = '▴ Ayrıntılar ve inişler'; };
+  const buyut = () => { s.classList.remove('kucuk'); s.querySelector('[data-ackapa]').textContent = '▾ Haritayı göster'; };
+  const kapat = () => { gunVeri = null; gunCiz(); s.classList.remove('kucuk'); };
+  kucult(); gunCiz(null);
+  requestAnimationFrame(() => sigdir(0, n.length - 1));
+  s.querySelector('[data-ackapa]').onclick = () => s.classList.contains('kucuk') ? buyut() : kucult();
+  // Bir iniş seçiliyken özet satırına dokununca tüm kayışa döner.
+  s.querySelector('[data-ozet]').onclick = () => { gunCiz(null); s.querySelectorAll('[data-kosu]').forEach((x) => x.style.background = ''); s.querySelector('[data-ozet]').innerHTML = ozetSatir(null); kucult(); requestAnimationFrame(() => sigdir(0, n.length - 1)); };
+  // Tutamaçtan yukarı/aşağı kaydırma
+  const alan = s.querySelector('.tutamac-alan'); let y0 = null;
+  alan.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) y0 = e.clientY; });
+  alan.addEventListener('pointerup', (e) => { if (y0 == null) return; const dy = e.clientY - y0; y0 = null; if (dy < -25) buyut(); else if (dy > 25) kucult(); });
+  s.querySelector('.tutamac').onclick = () => s.classList.contains('kucuk') ? buyut() : kucult();
   s.querySelector('[data-kapat]').onclick = () => { kapat(); s.classList.add('gizli'); };
   s.querySelector('[data-geri]').onclick = () => { kapat(); kayislarSayfa(); };
   s.querySelector('[data-sil]').onclick = async () => {
@@ -1588,10 +1608,14 @@ async function kayisSayfa(id) {
     try { await api('/kayis-sil', { method: 'POST', govde: { id } }); bildir('Kayış silindi', 2500); } catch (e) { bildir(e.message, 4000); return; }
     kapat(); kayislarSayfa();
   };
+  // İnişe dokun: panel küçülür, o iniş öne çıkar ve harita onu panelin üstündeki alana sığdırır.
   s.querySelectorAll('[data-kosu]').forEach((el) => el.onclick = () => {
     const k = o.kosular[+el.dataset.kosu]; gunCiz(+el.dataset.kosu);
     s.querySelectorAll('[data-kosu]').forEach((x) => x.style.background = x === el ? 'var(--ust)' : '');
-    harita.fitBounds(gunSinir(k.i, k.j), { padding: { top: 90, bottom: 380, left: 40, right: 40 }, maxZoom: 16.5 });
+    s.querySelector('[data-ozet]').innerHTML = ozetSatir(k) + '';
+    kucult();
+    s.querySelector('[data-ackapa]').textContent = '▴ Tüm kayış ve inişler';
+    requestAnimationFrame(() => sigdir(k.i, k.j, 16.5));
   });
 }
 
