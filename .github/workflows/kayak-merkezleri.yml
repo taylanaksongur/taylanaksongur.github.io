@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HEDEF: snowboard/harita/merkezler
-      DEM_MERKEZLER: sarikamis   # deneme: yalnız Sarıkamış 3B; boş bırakılınca bütün merkezler
+      DEM_MERKEZLER: ''   # boş: bütün merkezlerde 3B; yalnız bazıları için id yaz (ör. sarikamis)
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
