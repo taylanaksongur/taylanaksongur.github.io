@@ -1118,6 +1118,7 @@ $('#menu-ac').onclick = () => {
       <div class="dugmeler"><button data-a="davet">${ik('davet')}Davet et</button><button data-a="gruplar">${ik('katman')}Gruplarım${gruplar.length > 1 ? ' (' + gruplar.length + ')' : ''}</button></div></div>
     <h3>Kayak</h3>
     <div class="karolar">
+      ${karo('kayislar', 'kayit', 'Kayışlarım', '#ff6b81', (kayisSayisi || '') + '')}
       ${karo('gun', 'grafik', 'Gün özetim', '#4fc3ff')}
       ${karo('karsilastir', 'kupa', 'Karşılaştır', '#ffbf5e')}
       ${karo('bulusma', 'pin', 'Buluşalım', '#36d39a')}
@@ -1143,6 +1144,7 @@ $('#menu-ac').onclick = () => {
   on('davet', () => paylas('katil'));
   on('gruplar', gruplarSayfa);
   on('gun', () => gunSayfa(kimlik.id));
+  on('kayislar', () => kayislarSayfa());
   on('karsilastir', karsilastirSayfa);
   on('bulusma', () => { kapat(); bulusmaBaslat(); });
   on('merkezler', merkezSayfa);
@@ -1476,10 +1478,67 @@ $('#ot-bitir').onclick = async () => {
 $('#ot-devam').onclick = () => $('#ot-onay').classList.add('gizli');
 $('#ot-kaydet').onclick = async () => {
   $('#ot-onay').classList.add('gizli');
-  const o = oturumAl();
+  const o = oturumAl(); let k = null;
+  if (o) {
+    // Uygulama noktaları 30 sn'de bir topluca yollar: sonuncular sunucuya ulaşsın diye kısa bekle.
+    if (UYGULAMA) { bildir('Kayış kaydediliyor…', 3000); await new Promise((r) => setTimeout(r, 2500)); }
+    try { k = await api('/kayis', { method: 'POST', govde: { bas: o.bas, son: Math.floor(Date.now() / 1000) } }); } catch (e) { bildir('Kayış kaydedilemedi: ' + e.message, 5000); }
+  }
   await takipSec('guvenli');   // kayıt kapanır, güvenli takibe döner (oturum da temizlenir)
-  if (o) gunSayfa(o.id);       // kaydedilen kayış gün özetinde
+  if (k) { kayisSayisi++; kayisSayfa(k.id); }
 };
+$('#ot-iptal').onclick = async () => {
+  if (!confirm('Bu kayış kaydedilmeden bitsin mi?')) return;
+  $('#ot-onay').classList.add('gizli');
+  await takipSec('guvenli');
+  bildir('Kayıt bitti, kaydedilmedi.', 3000);
+};
+
+// ---------------- kayışlarım (ayrı ayrı saklanan kayıtlar; kişi silebilir) ----------------
+let kayisSayisi = 0;
+const tarihYaz = (t) => new Date(t * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' });
+async function kayislarSayfa() {
+  sayfaAc('<b>Kayışlarım</b><p class="alt">Yükleniyor…</p>');
+  let v; try { v = await api('/kayislar'); } catch (e) { sayfaAc('<b>Kayışlarım</b><p class="alt">' + esc(e.message) + '</p>'); return; }
+  kayisSayisi = v.liste.length;
+  sayfaAc(`<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Kayışlarım</b><button class="dugme" data-kapat>Kapat</button></div>
+    <p class="alt" style="margin:6px 0 10px">Kayıt modunda "Bitir ve kaydet" dediğin her kayış burada ayrı durur. Dokun: haritada gör.</p>
+    ${v.liste.length ? v.liste.map((k) => `<div class="satir" style="gap:8px"><div class="renk" style="background:${hizRengi(k.ozet.maks)}"></div><div class="ic" data-ac="${k.id}" style="cursor:pointer"><b>${tarihYaz(k.bas)} · ${saatYaz(k.bas)}</b><small>${sureYaz(k.son - k.bas)} · ${kmYaz(k.ozet.mesafe)} · ${k.ozet.inis} iniş · en yüksek ${k.ozet.maks} km/sa</small></div><button class="dugme" data-sil="${k.id}" title="Sil">🗑</button></div>`).join('')
+      : '<p class="alt">Henüz kayış yok. Menüden takibi "Kayıt" yap, kayarken rakamları gör, bitince "Bitir ve kaydet".</p>'}`);
+  const s = $('#sayfa');
+  s.querySelector('[data-kapat]').onclick = () => s.classList.add('gizli');
+  s.querySelectorAll('[data-ac]').forEach((e) => e.onclick = () => kayisSayfa(e.dataset.ac));
+  s.querySelectorAll('[data-sil]').forEach((b) => b.onclick = async () => {
+    if (!confirm('Bu kayış silinsin mi? Geri alınamaz.')) return;
+    try { await api('/kayis-sil', { method: 'POST', govde: { id: b.dataset.sil } }); bildir('Kayış silindi', 2500); } catch (e) { bildir(e.message, 4000); }
+    kayislarSayfa();
+  });
+}
+async function kayisSayfa(id) {
+  sayfaAc('<b>Kayış</b><p class="alt">Yükleniyor…</p>');
+  try { gunVeri = await api('/kayis?id=' + encodeURIComponent(id)); } catch (e) { sayfaAc('<b>Kayış</b><p class="alt">' + esc(e.message) + '</p>'); return; }
+  const o = gunVeri.ozet, n = gunVeri.noktalar;
+  const kutu = (deger, ad) => `<div class="kart" style="padding:10px 12px;margin:0"><div style="font:600 20px 'IBM Plex Mono',monospace">${deger}</div><small class="alt">${ad}</small></div>`;
+  gunCiz(null);
+  if (n.length > 1) harita.fitBounds(gunSinir(0, n.length - 1), { padding: { top: 90, bottom: 380, left: 40, right: 40 }, maxZoom: 16 });
+  sayfaAc(`<div style="display:flex;align-items:center;gap:8px"><button class="dugme" data-geri>‹ Liste</button><b style="flex:1">${tarihYaz(gunVeri.bas)} · ${saatYaz(gunVeri.bas)}</b><button class="dugme" data-sil title="Sil">🗑</button><button class="dugme" data-kapat>Kapat</button></div>
+    <div class="izgara" style="margin-top:10px">${kutu(sureYaz(gunVeri.son - gunVeri.bas), 'süre')}${kutu(kmYaz(o.mesafe), 'kayılan mesafe')}${kutu(o.inis, 'iniş')}${kutu(o.lift, 'lift')}${kutu(o.maks + ' km/sa', 'en yüksek hız')}${kutu(o.ort + ' km/sa', 'ortalama hız')}${kutu(o.dikey != null ? o.dikey + ' m' : '–', 'toplam iniş yüksekliği')}${kutu(o.yuksek != null ? o.yuksek + ' m' : '–', 'en yüksek nokta')}</div>
+    ${o.kosular.length ? '<b style="display:block;margin-top:10px">İnişler</b>' + o.kosular.map((k, i) => `<div class="satir" data-kosu="${i}" style="cursor:pointer"><div class="renk" style="background:${hizRengi(k.maks)}">${i + 1}</div><div class="ic"><b>${saatYaz(k.bas)} · ${kmYaz(k.mesafe)}</b><small>en yüksek ${k.maks} km/sa${k.dikey != null ? ' · ' + k.dikey + ' m iniş' : ''} · ${sureYaz(k.son - k.bas)}</small></div></div>`).join('') : ''}`);
+  const s = $('#sayfa');
+  const kapat = () => { gunVeri = null; gunCiz(); };
+  s.querySelector('[data-kapat]').onclick = () => { kapat(); s.classList.add('gizli'); };
+  s.querySelector('[data-geri]').onclick = () => { kapat(); kayislarSayfa(); };
+  s.querySelector('[data-sil]').onclick = async () => {
+    if (!confirm('Bu kayış silinsin mi? Geri alınamaz.')) return;
+    try { await api('/kayis-sil', { method: 'POST', govde: { id } }); bildir('Kayış silindi', 2500); } catch (e) { bildir(e.message, 4000); return; }
+    kapat(); kayislarSayfa();
+  };
+  s.querySelectorAll('[data-kosu]').forEach((el) => el.onclick = () => {
+    const k = o.kosular[+el.dataset.kosu]; gunCiz(+el.dataset.kosu);
+    s.querySelectorAll('[data-kosu]').forEach((x) => x.style.background = x === el ? 'var(--ust)' : '');
+    harita.fitBounds(gunSinir(k.i, k.j), { padding: { top: 90, bottom: 380, left: 40, right: 40 }, maxZoom: 16.5 });
+  });
+}
 
 // ---------------- başlangıç ----------------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
