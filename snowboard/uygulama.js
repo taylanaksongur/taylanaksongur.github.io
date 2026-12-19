@@ -615,7 +615,7 @@ function liftKuyrugu() {
       const hatta = (p) => c.slice(1).some((q, i) => noktaCizgiUzak(p, c[i], q) < 35);
       const bekleme = []; let bekleyen = 0;
       for (const k of veri.kisiler) {
-        const iz = (k.iz || []).filter((p) => simdi - p[2] < 900000).map((p) => ({ lat: p[0], lon: p[1], t: p[2] }));
+        const iz = (k.iz || []).filter((p) => (veri.simdi || simdi) - p[2] < 900000).map((p) => ({ lat: p[0], lon: p[1], t: p[2] }));
         let giris = null;
         for (const p of iz) {
           const yakin = mesafe(p, alt) < 70;
