@@ -592,7 +592,7 @@ function olaylariCiz() {
       olayIsaretleri.set(o.id, new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([o.lon, o.lat]).addTo(harita));
     }
     if (gizlenenOlaylar.has(o.id)) continue;
-    if (o.tur === 'acil' && o.kimden !== veri.ben && Date.now() - o.zaman < 300000 && !calinanAcil.has(o.id)) { calinanAcil.add(o.id); ls.koy('kayak-calinan-acil', [...calinanAcil].slice(-30)); sirenCal(15); }
+    if (o.tur === 'acil' && o.kimden !== veri.ben && Date.now() - o.zaman < 300000 && !calinanAcil.has(o.id)) { calinanAcil.add(o.id); ls.koy('kayak-calinan-acil', [...calinanAcil].slice(-30)); if (!UYGULAMA) sirenCal(15); }
     if (o.tur === 'acil' && (!acil || o.zaman > acil.zaman)) acil = o;
     if (o.tur === 'bulusma' && Date.now() - o.zaman < 3600000 && (!bulusma || o.zaman > bulusma.zaman)) bulusma = o;
   }
@@ -1053,24 +1053,25 @@ let sirenSes = null;
 function sirenCal(sure) {
   try {
     sirenDur();
+    // iOS: dokunuş dışında yeni ses bağlamı açılamaz; ilk dokunuşta açılan ortak bağlam kullanılır.
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-    const ac = new C(); ac.resume && ac.resume();
+    const ac = tinkBaglam || (tinkBaglam = new C()); if (ac.state === 'suspended') ac.resume();
     const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
     o.type = 'sawtooth'; o2.type = 'square'; g.gain.value = 0.35;
     o.connect(g); o2.connect(g); g.connect(ac.destination);
     const t0 = ac.currentTime, bit = sure ? t0 + sure : t0 + 600;
     for (let t = t0, i = 0; t < bit; t += 0.5, i++) { const f = i % 2 ? 770 : 960; o.frequency.setValueAtTime(f, t); o2.frequency.setValueAtTime(f / 2, t); }
     o.start(); o2.start(); o.stop(bit); o2.stop(bit);
-    sirenSes = ac;
+    sirenSes = { o, o2, g };
     if (navigator.vibrate) navigator.vibrate([600, 300, 600, 300, 600, 300, 600]);
     let d = $('#siren-dur');
     if (!d) { d = document.createElement('button'); d.id = 'siren-dur'; d.className = 'dugme tehlike'; d.textContent = '🔇 Sireni durdur'; d.style.cssText = 'position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;font-size:18px;padding:14px 26px'; d.onclick = sirenDur; document.body.appendChild(d); }
     d.classList.remove('gizli');
-    o.onended = () => { if (sirenSes === ac) sirenDur(); };
+    const ses = sirenSes; o.onended = () => { if (sirenSes === ses) sirenDur(); };
   } catch { }
 }
 function sirenDur() {
-  if (sirenSes) { try { sirenSes.close(); } catch { } sirenSes = null; }
+  if (sirenSes) { const { o, o2, g } = sirenSes; sirenSes = null; try { g.disconnect(); o.stop(); o2.stop(); } catch { } }
   if (navigator.vibrate) navigator.vibrate(0);
   const d = $('#siren-dur'); if (d) d.classList.add('gizli');
 }
