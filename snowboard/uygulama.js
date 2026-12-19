@@ -942,12 +942,18 @@ async function sesCal(b) {
 const telsiz = { ws: null, kuyruk: [], caliyor: false, baslik: null, deneme: 0, ping: null, ses: null, kilitAcik: false };
 const telsizSessiz = () => !!ls.al('kayak-telsiz-sessiz');
 // Bas-konuş kişileri: boşsa herkes. Ses yalnız seçtiklerine gider; seni seçmeyen (ya da herkese açık olmayan) kişiyi duymazsın.
-const telsizListe = () => (kimlik && ls.al('kayak-telsiz-liste-' + kimlik.id)) || [];
+const telsizListe = () => {
+  const l = (kimlik && ls.al('kayak-telsiz-liste-' + kimlik.id)) || [];
+  // Gruptan çıkanlar listeden düşer (harita verisi geldiyse).
+  return veri && veri.kisiler ? l.filter((id) => veri.kisiler.some((k) => k.id === id)) : l;
+};
 function telsizListeKoy(l) {
+  if (!kimlik) return;
   ls.koy('kayak-telsiz-liste-' + kimlik.id, l);
   try { telsiz.ws && telsiz.ws.readyState === 1 && telsiz.ws.send(JSON.stringify({ tur: 'liste', kimler: l })); } catch { }
 }
 function telsizKisiSayfa() {
+  if (!kimlik) return;
   const sec = new Set(telsizListe());
   const kisiler = ((veri && veri.kisiler) || []).filter((k) => k.id !== kimlik.id).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
   const ciz2 = () => {
