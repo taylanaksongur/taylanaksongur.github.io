@@ -577,6 +577,7 @@ function ciz() {
   olaylariCiz();
 }
 
+const calinanAcil = new Set(ls.al('kayak-calinan-acil') || []);
 function olaylariCiz() {
   const kalan = new Set();
   let acil = null, bulusma = null;
@@ -591,6 +592,7 @@ function olaylariCiz() {
       olayIsaretleri.set(o.id, new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([o.lon, o.lat]).addTo(harita));
     }
     if (gizlenenOlaylar.has(o.id)) continue;
+    if (o.tur === 'acil' && o.kimden !== veri.ben && Date.now() - o.zaman < 300000 && !calinanAcil.has(o.id)) { calinanAcil.add(o.id); ls.koy('kayak-calinan-acil', [...calinanAcil].slice(-30)); sirenCal(15); }
     if (o.tur === 'acil' && (!acil || o.zaman > acil.zaman)) acil = o;
     if (o.tur === 'bulusma' && Date.now() - o.zaman < 3600000 && (!bulusma || o.zaman > bulusma.zaman)) bulusma = o;
   }
@@ -1025,12 +1027,38 @@ $('#mesaj-konum').onclick = () => { mesajKonum = !mesajKonum; $('#mesaj-konum').
   d.addEventListener('pointerdown', bas); ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => d.addEventListener(ev, birak));
   d.addEventListener('click', () => { if (!z) bildir('Acil için 2 saniye basılı tut.'); });
 })();
+// Siren: acil basan telefonda (yakındakiler duysun) sürekli, gruptakilerde 15 sn. "Sireni durdur" ile susar.
+let sirenSes = null;
+function sirenCal(sure) {
+  try {
+    sirenDur();
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ac = new C(); ac.resume && ac.resume();
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sawtooth'; o2.type = 'square'; g.gain.value = 0.35;
+    o.connect(g); o2.connect(g); g.connect(ac.destination);
+    const t0 = ac.currentTime, bit = sure ? t0 + sure : t0 + 600;
+    for (let t = t0, i = 0; t < bit; t += 0.5, i++) { const f = i % 2 ? 770 : 960; o.frequency.setValueAtTime(f, t); o2.frequency.setValueAtTime(f / 2, t); }
+    o.start(); o2.start(); o.stop(bit); o2.stop(bit);
+    sirenSes = ac;
+    if (navigator.vibrate) navigator.vibrate([600, 300, 600, 300, 600, 300, 600]);
+    let d = $('#siren-dur');
+    if (!d) { d = document.createElement('button'); d.id = 'siren-dur'; d.className = 'dugme tehlike'; d.textContent = '🔇 Sireni durdur'; d.style.cssText = 'position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;font-size:18px;padding:14px 26px'; d.onclick = sirenDur; document.body.appendChild(d); }
+    d.classList.remove('gizli');
+    o.onended = () => { if (sirenSes === ac) sirenDur(); };
+  } catch { }
+}
+function sirenDur() {
+  if (sirenSes) { try { sirenSes.close(); } catch { } sirenSes = null; }
+  if (navigator.vibrate) navigator.vibrate(0);
+  const d = $('#siren-dur'); if (d) d.classList.add('gizli');
+}
 async function acilGonder() {
   const ben = veri && veri.kisiler.find((k) => k.id === veri.ben);
   const p = benimKonum || (ben && ben.son);
   if (!p) { bildir('Konumun yok; acil gönderilemedi.', 4000); return; }
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-  try { await api('/olay', { method: 'POST', govde: { tur: 'acil', lat: p.lat, lon: p.lon } }); bildir('🚨 Acil uyarı herkese gönderildi', 4000); yenile(); }
+  try { await api('/olay', { method: 'POST', govde: { tur: 'acil', lat: p.lat, lon: p.lon } }); bildir('🚨 Acil uyarı herkese gönderildi', 4000); sirenCal(0); yenile(); }
   catch (e) { bildir('Gönderilemedi: ' + e.message, 4000); }
 }
 
