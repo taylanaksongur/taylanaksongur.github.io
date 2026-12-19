@@ -1048,7 +1048,7 @@ function webKonumBaslat() {
   if (!kimlik || izleyici != null || benGizli || !('geolocation' in navigator) || $('#harita-ekran').classList.contains('gizli')) return;
   izleyici = navigator.geolocation.watchPosition((p) => {
     benimKonum = { lat: p.coords.latitude, lon: p.coords.longitude };
-    canliNokta({ lat: p.coords.latitude, lon: p.coords.longitude, vel: p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : null, acc: p.coords.accuracy, tst: p.timestamp / 1000 });
+    if (!UYGULAMA) canliNokta({ lat: p.coords.latitude, lon: p.coords.longitude, vel: p.coords.speed != null && p.coords.speed >= 0 ? p.coords.speed * 3.6 : null, acc: p.coords.accuracy, tst: p.timestamp / 1000 });
     ilkGorunum();
     if (Date.now() - sonWebGonderim > (benTakip === 'kayit' ? 10000 : 60000) && p.coords.accuracy < 150) {
       sonWebGonderim = Date.now();
@@ -1106,7 +1106,7 @@ $('#menu-ac').onclick = () => {
   on('arkaplan', arkaplanSayfa);
   on('bildirim', () => bildirimAc(false));
   on('cihaz-ekle', () => { kapat(); cihazEkle(); });
-  on('bildirim-test', async () => { try { await api('/bildirim-test', { method: 'POST' }); bildir('Gönderildi, birkaç saniye içinde gelmeli.', 4000); } catch (e) { bildir(e.message, 5000); } });
+  on('bildirim-test', async () => { try { const c = await api('/bildirim-test', { method: 'POST' }); bildir(c && c.kuyruk ? 'Gönderildi; uygulama yarım dakika içinde gösterecek.' : 'Gönderildi, birkaç saniye içinde gelmeli.', 4000); } catch (e) { bildir(e.message, 5000); } });
   on('yonetim', () => { kapat(); location.hash = '#yonetim'; });
   on('cik', grubuBirakSor);
 };
