@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["H6WR3USZ2Y.systems.aksi.kayak"],
+        "components": [{ "/": "/snowboard*", "comment": "Snowbud davet ve grup linkleri" }]
+      }
+    ]
+  }
+}

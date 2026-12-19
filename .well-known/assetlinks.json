@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "systems.aksi.snowbud",
+    "sha256_cert_fingerprints": ["FD:CE:0C:2E:4E:AE:5A:F0:32:3F:42:7C:AF:61:4C:F1:75:3D:8D:81:CA:7D:85:5A:99:0B:8E:FD:DE:E0:B7:87"]
+  }
+}]
