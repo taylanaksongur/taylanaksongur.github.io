@@ -425,6 +425,7 @@ async function haritaKur() {
       pist: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       iz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       gun: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      canliiz: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       kuyruk: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       // İndirilmemiş yerler: internetten koyu dünya haritası. İndirilen merkezlerin offline vektör haritası üstte.
       genel: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16, attribution: 'Esri, HERE, Garmin, © OpenStreetMap' },
@@ -440,6 +441,7 @@ async function haritaKur() {
     { id: 'lift', type: 'line', source: 'pist', filter: ['has', 'aerialway'], paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-dasharray': [3, 2] } },
     { id: 'pist-ad', type: 'symbol', source: 'pist', minzoom: 13.5, layout: { 'symbol-placement': 'line', 'text-field': ['coalesce', ['get', 'piste:name'], ['get', 'name'], ''], 'text-font': ['Noto Sans Medium'], 'text-size': 11 }, paint: { 'text-color': '#e8ecff', 'text-halo-color': '#0f1430', 'text-halo-width': 1.5 } },
     { id: 'kuyruk', type: 'symbol', source: 'kuyruk', minzoom: 12, layout: { 'text-field': ['get', 'metin'], 'text-font': ['Noto Sans Medium'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.6], 'text-allow-overlap': true }, paint: { 'text-color': ['get', 'renk'], 'text-halo-color': '#0f1430', 'text-halo-width': 2 } },
+    { id: 'canliiz', type: 'line', source: 'canliiz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 6], 'line-opacity': 0.95 } },
     { id: 'gun', type: 'line', source: 'gun', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 5], 'line-opacity': ['get', 'opak'] } },
     { id: 'iz', type: 'line', source: 'iz', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'renk'], 'line-width': 4, 'line-opacity': 0.85 } },
     { id: 'iz-nokta', type: 'circle', source: 'iz', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3, 'circle-color': ['get', 'renk'], 'circle-stroke-color': '#0f1430', 'circle-stroke-width': 1 } },
@@ -1404,7 +1406,7 @@ const oturumAl = () => { const o = ls.al('kayak-oturum'); return o && kimlik && 
 let oturumZaman = null, oturumVeri = null, oturumYol = 0;
 // Canlı rakamlar: telefonun GPS'inden anında (uygulamada window.kayakKonum, web'de watchPosition) — sunucuya sorulmaz.
 let canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null, iz: [] };
-const canliSifirla = () => { canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null, iz: [] }; };
+const canliSifirla = () => { canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null, iz: [] }; canliIzCiz(true); };
 function canliNokta(p) {
   const o = oturumAl(); if (!o || !p || p.acc > 60 || p.tst < o.bas) return;
   const s = canli.son;
@@ -1421,6 +1423,21 @@ function canliNokta(p) {
   const iz = canli.iz || (canli.iz = []), sonIz = iz[iz.length - 1];
   if (!sonIz || p.tst - sonIz[0] >= 2) { iz.push([Math.round(p.tst), +p.lat.toFixed(6), +p.lon.toFixed(6), p.alt != null ? Math.round(p.alt) : null, p.vel != null ? Math.round(p.vel * 10) / 10 : null]); if (iz.length > 3000) iz.splice(0, iz.length - 3000); }
   if (!$('#oturum').classList.contains('gizli')) oturumCiz();
+  canliIzCiz();
+}
+// Kayıt sürerken rota haritada canlı, hıza göre renkli (en çok saniyede bir çizilir).
+let canliCizZaman = 0;
+function canliIzCiz(zorla) {
+  if (!haritaHazir || !harita.getSource('canliiz')) return;
+  if (!zorla && Date.now() - canliCizZaman < 1000) return;
+  canliCizZaman = Date.now();
+  const n = (oturumAl() && canli.iz) || [], f = [];
+  for (let i = 1; i < n.length; i++) {
+    const a = n[i - 1], b = n[i], dt = b[0] - a[0]; if (dt <= 0 || dt > 240) continue;
+    const v = b[4] != null ? b[4] : mesafeM({ lat: a[1], lon: a[2] }, { lat: b[1], lon: b[2] }) / dt * 3.6; if (v > 150) continue;
+    f.push({ type: 'Feature', properties: { renk: hizRengi(v) }, geometry: { type: 'LineString', coordinates: [[a[2], a[1]], [b[2], b[1]]] } });
+  }
+  harita.getSource('canliiz').setData({ type: 'FeatureCollection', features: f });
 }
 window.kayakKonum = (p) => canliNokta(p);
 const mesafeM = (a, b) => { const r = Math.PI / 180, x = (b.lon - a.lon) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371000; };
