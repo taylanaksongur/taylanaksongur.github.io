@@ -295,7 +295,8 @@ async function bildirimSessizYenile() {
 let harita = null, haritaHazir = false, yenileZaman = null, izlenen = null, tumIzler = false;
 // İz süresi: 'oto' (Güvenli 60 dk, Kayıt 15 dk) ya da herkes için 15/30/60 dk. Seçim telefonda kalır.
 let izSecim = String(ls.al('kayak-iz-dk') || 'oto');
-const haritaYolu = () => '/harita?ms=' + sonMesajZamani() + (izSecim !== 'oto' ? '&iz=' + izSecim : '');
+// Tam iz yalnız açılan kişi ya da "Herkesin izi" için istenir; diğerlerinden yalnız son 15 dk gelir (veri tasarrufu).
+const haritaYolu = () => '/harita?ms=' + sonMesajZamani() + (izSecim !== 'oto' ? '&iz=' + izSecim : '') + (tumIzler ? '&izle=tum' : izlenen ? '&izle=' + encodeURIComponent(izlenen) : '');
 const isaretler = new Map(), olayIsaretleri = new Map();
 let benimKonum = null, sonWebGonderim = 0, izleyici = null, bulusmaSec = false, gizlenenOlaylar = new Set(ls.al('kayak-gizlenen-olay') || []);
 
@@ -749,10 +750,12 @@ function kisiSayfa(id) {
     if (izlenen !== k.id && !tumIzler) izlenen = k.id;
     await yenile(); kisiSayfa(id);
   });
-  $('#sayfa [data-iz]').onclick = () => {
+  $('#sayfa [data-iz]').onclick = async () => {
     izlenen = izlenen === k.id ? null : k.id; ciz(); kisiSayfa(id);
-    if (izlenen && k.iz && k.iz.length > 1) {
-      const b = new maplibregl.LngLatBounds(); k.iz.forEach((p) => b.extend([p[1], p[0]])); harita.fitBounds(b, { padding: 80, maxZoom: 16.5 });
+    if (izlenen) await yenile();   // tam izi sunucudan al
+    const t = veri && veri.kisiler.find((x) => x.id === k.id);
+    if (izlenen === k.id && t && t.iz && t.iz.length > 1) {
+      const b = new maplibregl.LngLatBounds(); t.iz.forEach((p) => b.extend([p[1], p[0]])); harita.fitBounds(b, { padding: 80, maxZoom: 16.5 });
     }
   };
   const g = $('#sayfa [data-git]'); if (g) g.onclick = () => harita.flyTo({ center: [s.lon, s.lat], zoom: Math.max(harita.getZoom(), 15.5) });
@@ -763,7 +766,7 @@ $('#kisiler-ac').onclick = () => {
   const sirali = [...veri.kisiler].sort((a, b) => (b.son ? b.son.tst : 0) - (a.son ? a.son.tst : 0));
   sayfaAc(`<div style="display:flex;align-items:center"><b style="flex:1">Kişiler (${veri.kisiler.length})</b><button class="dugme" data-tum>${tumIzler ? 'İzleri gizle' : 'Herkesin izi'}</button></div>` +
     sirali.map((k) => `<div class="satir" data-id="${k.id}" style="cursor:pointer"><div class="renk" style="background:${k.renk}">${esc(k.tid)}</div><div class="ic"><b>${esc(k.id === veri.ben ? k.ad + ' (sen)' : k.ad)}</b><small>${k.son ? once(k.son.tst) + (benimKonum && k.id !== veri.ben ? ' · ' + mYaz(mesafe(benimKonum, k.son)) : '') : 'henüz konum yok'}</small></div></div>`).join(''));
-  $('#sayfa [data-tum]').onclick = () => { tumIzler = !tumIzler; ciz(); $('#kisiler-ac').click(); };
+  $('#sayfa [data-tum]').onclick = async () => { tumIzler = !tumIzler; ciz(); $('#kisiler-ac').click(); if (tumIzler) await yenile(); };
   document.querySelectorAll('#sayfa .satir[data-id]').forEach((el) => el.onclick = () => {
     const k = veri.kisiler.find((x) => x.id === el.dataset.id);
     if (k && k.son) harita.flyTo({ center: [k.son.lon, k.son.lat], zoom: Math.max(harita.getZoom(), 15.5) });
