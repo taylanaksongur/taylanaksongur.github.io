@@ -1403,8 +1403,8 @@ $('#y-sifirla').onclick = () => { const v = prompt('Herkes ve tüm veriler silin
 const oturumAl = () => { const o = ls.al('kayak-oturum'); return o && kimlik && o.id === kimlik.id ? o : null; };
 let oturumZaman = null, oturumVeri = null, oturumYol = 0;
 // Canlı rakamlar: telefonun GPS'inden anında (uygulamada window.kayakKonum, web'de watchPosition) — sunucuya sorulmaz.
-let canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null };
-const canliSifirla = () => { canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null }; };
+let canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null, iz: [] };
+const canliSifirla = () => { canli = { mesafe: 0, maks: 0, hiz: 0, t: 0, son: null, iz: [] }; };
 function canliNokta(p) {
   const o = oturumAl(); if (!o || !p || p.acc > 60 || p.tst < o.bas) return;
   const s = canli.son;
@@ -1417,6 +1417,9 @@ function canliNokta(p) {
   } else canli.hiz = p.vel != null ? p.vel : 0;
   canli.hiz = Math.max(0, Math.min(canli.hiz, 140)); canli.maks = Math.max(canli.maks, canli.hiz);
   canli.son = { lat: p.lat, lon: p.lon, tst: p.tst }; canli.t = Date.now();
+  // Kayışa eklenmek üzere telefondaki noktalar (sunucuya henüz gitmemiş son saniyeler ve kısa kayışlar için); 2 sn'de bir, en çok 3000.
+  const iz = canli.iz || (canli.iz = []), sonIz = iz[iz.length - 1];
+  if (!sonIz || p.tst - sonIz[0] >= 2) { iz.push([Math.round(p.tst), +p.lat.toFixed(6), +p.lon.toFixed(6), p.alt != null ? Math.round(p.alt) : null, p.vel != null ? Math.round(p.vel * 10) / 10 : null]); if (iz.length > 3000) iz.splice(0, iz.length - 3000); }
   if (!$('#oturum').classList.contains('gizli')) oturumCiz();
 }
 window.kayakKonum = (p) => canliNokta(p);
@@ -1483,7 +1486,7 @@ $('#ot-kaydet').onclick = async () => {
   if (o) {
     // Uygulama noktaları 30 sn'de bir topluca yollar: sonuncular sunucuya ulaşsın diye kısa bekle.
     if (UYGULAMA) { bildir('Kayış kaydediliyor…', 3000); await new Promise((r) => setTimeout(r, 2500)); }
-    try { k = await api('/kayis', { method: 'POST', govde: { bas: o.bas, son: Math.floor(Date.now() / 1000) } }); } catch (e) { bildir('Kayış kaydedilemedi: ' + e.message, 5000); }
+    try { k = await api('/kayis', { method: 'POST', govde: { bas: o.bas, son: Math.floor(Date.now() / 1000), noktalar: canli.iz || [] } }); } catch (e) { bildir('Kayış kaydedilemedi: ' + e.message, 5000); }
   }
   await takipSec('guvenli');   // kayıt kapanır, güvenli takibe döner (oturum da temizlenir)
   if (k) { kayisSayisi++; kayisSayfa(k.id); }
