@@ -954,7 +954,11 @@ function telsizKisiSayfa() {
     sayfaAc(`<div style="display:flex;align-items:center;gap:8px"><b style="flex:1">Bas-konuş kişileri</b><button class="dugme ana" data-tamam>Tamam</button></div>
       <p class="alt" style="margin:6px 0 10px">Konuşacağın kişileri seç. Sesin yalnız onlara gider, sen de yalnız onları duyarsın. Onların da seni seçmesi (ya da “Herkes” açık olması) gerekir.</p>
       <div class="satir" data-herkes style="cursor:pointer"><div class="ic"><b>Herkes</b><small>Gruptaki herkesle konuş</small></div><span class="anahtar${sec.size ? '' : ' acik'}"></span></div>
-      ${kisiler.map((k) => `<div class="satir" data-kisi="${k.id}" style="cursor:pointer"><div class="renk" style="background:${k.renk}"></div><div class="ic"><b>${esc(k.ad)}</b></div><span class="anahtar${sec.has(k.id) ? ' acik' : ''}"></span></div>`).join('')}`);
+      ${kisiler.map((k) => {
+        // Karşı taraf: seni seçti / herkese açık / başkalarını seçti (seni duymaz).
+        const o = !k.tl ? '<small style="color:var(--acik-mavi,#4fc3ff)">herkese açık</small>' : k.tl.includes(kimlik.id) ? '<small style="color:var(--iyi)">✓ seni seçti</small>' : '<small style="color:var(--tehlike)">başkalarını seçti · birbirinizi duymazsınız</small>';
+        return `<div class="satir" data-kisi="${k.id}" style="cursor:pointer"><div class="renk" style="background:${k.renk}"></div><div class="ic"><b>${esc(k.ad)}</b>${o}</div><span class="anahtar${sec.has(k.id) ? ' acik' : ''}"></span></div>`;
+      }).join('')}`);
     const s = $('#sayfa');
     s.querySelector('[data-tamam]').onclick = () => { telsizListeKoy([...sec]); bildir(sec.size ? 'Bas-konuş: ' + sec.size + ' kişi' : 'Bas-konuş: herkes', 2500); s.classList.add('gizli'); };
     s.querySelector('[data-herkes]').onclick = () => { sec.clear(); ciz2(); };
